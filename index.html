@@ -335,7 +335,27 @@ select.inp{cursor:pointer;appearance:none;
   .modal{max-width:none;box-shadow:none;border:none;background:#fff}
   .modal-head{display:none}
   .modal-body{max-height:none;overflow:visible;padding:0}
-  .invoice{border-radius:0}
+  .invoice{border-radius:0;overflow:visible}
+  /* Buộc in nền màu (đầu hóa đơn) & không cắt ngang trang */
+  .invoice,.invoice *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .inv-body tr{page-break-inside:avoid}
+  /* ---- Khổ A5: thu gọn hóa đơn cho vừa trang ---- */
+  body[data-paper="a5"] .inv-head{padding:13px 16px}
+  body[data-paper="a5"] .inv-head .biz{font-size:15px}
+  body[data-paper="a5"] .inv-head .no .v{font-size:13px}
+  body[data-paper="a5"] .inv-meta{padding:10px 16px;gap:8px}
+  body[data-paper="a5"] .inv-meta .blk .v{font-size:12px}
+  body[data-paper="a5"] .inv-body{padding:6px 16px 2px}
+  body[data-paper="a5"] .inv-body table{font-size:11px}
+  body[data-paper="a5"] .inv-body th,body[data-paper="a5"] .inv-body td{padding:6px 4px}
+  body[data-paper="a5"] .inv-total{padding:9px 16px 12px}
+  body[data-paper="a5"] .inv-total .row{font-size:11.5px}
+  body[data-paper="a5"] .inv-total .row.grand{font-size:15px;padding-top:8px}
+  body[data-paper="a5"] .inv-foot{padding:9px 16px;font-size:10px}
+  body[data-paper="a5"] .qr-img,body[data-paper="a5"] .qr-box{width:62px;height:62px}
+  /* ---- Khổ A5: hợp đồng ---- */
+  body[data-paper="a5"] .ts-contract{padding:18px 22px!important;font-size:12.5px}
+  body[data-paper="a5"] .ts-contract h2{font-size:16px!important}
 }
 
 /* ============================================================
@@ -2123,7 +2143,8 @@ function printInvoice(id){ const inv=DB.byId('invoices',id); const room=DB.byId(
   const rows=inv.lines.map(l=>`<tr><td>${esc(l.name)}${l.type==='metered'?` <span style="color:#6E867B;font-size:11px">(${fmt(l.quantity)} ${esc(l.unit)})</span>`:l.quantity>1?` <span style="color:#6E867B;font-size:11px">×${l.quantity}</span>`:''}</td>
     <td style="text-align:right">${fmt(l.unitPrice)}</td><td style="text-align:right">${fmt(l.quantity)}</td><td style="text-align:right;font-weight:600">${fmt(l.amount)}</td></tr>`).join('');
   openModal(`<div class="modal-head no-print"><h3>Hóa đơn ${esc(room?room.name:'')}</h3><div style="flex:1"></div>
-      <button class="btn btn-sm btn-primary" onclick="window.print()">⎙ In / Lưu PDF</button>
+      <button class="btn btn-sm btn-primary" onclick="tsPrintPaper('a4')">🖨️ In A4</button>
+      <button class="btn btn-sm btn-gold" onclick="tsPrintPaper('a5')">🖨️ In A5</button>
       <button class="x" onclick="closeModal()">✕</button></div>
     <div class="modal-body" style="padding:0;background:#fff">
       <div class="invoice">
@@ -2158,9 +2179,10 @@ function printInvoice(id){ const inv=DB.byId('invoices',id); const room=DB.byId(
 }
 function printContract(id){ const c=DB.byId('contracts',id); const room=DB.byId('rooms',c.roomId); const b=DB.byId('buildings',room?.buildingId); const rep=room?roomRep(room.id):null; const s=TS.settings;
   openModal(`<div class="modal-head no-print"><h3>Hợp đồng phòng ${esc(room?room.name:'')}</h3><div style="flex:1"></div>
-      <button class="btn btn-sm btn-primary" onclick="window.print()">⎙ In / Lưu PDF</button><button class="x" onclick="closeModal()">✕</button></div>
+      <button class="btn btn-sm btn-primary" onclick="tsPrintPaper('a4')">🖨️ In A4</button>
+      <button class="btn btn-sm btn-gold" onclick="tsPrintPaper('a5')">🖨️ In A5</button><button class="x" onclick="closeModal()">✕</button></div>
     <div class="modal-body" style="background:#fff;color:#16211c;padding:0">
-      <div style="padding:32px 40px;font-family:var(--font);color:#16211c">
+      <div class="ts-contract" style="padding:32px 40px;font-family:var(--font);color:#16211c">
         <div style="text-align:center;margin-bottom:20px"><div style="font-weight:800;font-size:15px">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
           <div style="font-weight:600">Độc lập - Tự do - Hạnh phúc</div><div style="margin-top:4px">———o0o———</div></div>
         <h2 style="text-align:center;font-size:20px;margin:16px 0 4px">HỢP ĐỒNG THUÊ PHÒNG TRỌ</h2>
@@ -2193,6 +2215,23 @@ function printContract(id){ const c=DB.byId('contracts',id); const room=DB.byId(
    ============================================================ */
 
 /* ---------- (A) IN NHIỆT ESC/POS ---------- */
+/* ---------- IN GIẤY A4 / A5 (máy tính) ---------- */
+function tsPrintPaper(size){
+  size=(size==='a5')?'a5':'a4';
+  var st=document.getElementById('ts-print-page');
+  if(!st){ st=document.createElement('style'); st.id='ts-print-page'; document.head.appendChild(st); }
+  st.textContent='@page{size:'+(size==='a5'?'A5':'A4')+';margin:'+(size==='a5'?'8mm':'12mm')+'}';
+  document.body.setAttribute('data-paper',size);
+  if(!window.__tsPaper){ window.__tsPaper=true;
+    window.addEventListener('afterprint',function(){
+      var s=document.getElementById('ts-print-page'); if(s){ s.textContent=''; }
+      document.body.removeAttribute('data-paper');
+    });
+  }
+  setTimeout(function(){ try{ window.print(); }catch(e){} },40);
+}
+window.tsPrintPaper=tsPrintPaper;
+
 var PT = {
   bt:{device:null,server:null,char:null,name:''},
   services:[0x18F0,0xFF00,0xFFE0,0xFEE7,0x18F1,
