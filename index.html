@@ -2974,7 +2974,7 @@ function rnUpdate(){ const price=priceFor('tro');
   const months=+$('#rnMonths').value; const amount=giaGiaHan(price,months); const email=F().auth.currentUser?.email||'';
   const box=$('#rnQr');
   const _bb=BILLING?(BILLING.bankBin||BILLING.bin||''):''; if(BILLING&&_bb&&BILLING.account){
-    const info=encodeURIComponent('TROSAFE '+email);
+    const info=encodeURIComponent('SEVQR TROSAFE '+email);
     const url=`https://img.vietqr.io/image/${_bb}-${BILLING.account}-compact2.png?amount=${amount}&addInfo=${info}&accountName=${encodeURIComponent(BILLING.accName||'')}`;
     box.innerHTML=`<img src="${url}" alt="QR" style="width:210px;height:210px;border-radius:12px;border:2px solid var(--line)" onerror="this.style.display='none'">
       <div style="margin-top:8px;font-size:13px">🏦 <b>${esc(BILLING.bankName||'')}</b> — ${esc(BILLING.account)}</div>
@@ -3389,7 +3389,7 @@ window.FB = { app:fbApp, auth, db,
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const APP_ID = "tro", APP_VERSION = "2.5";
+const APP_ID = "tro", APP_VERSION = "2.6";
 const FB = { apiKey:"AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k", authDomain:"so-no-cc57a.firebaseapp.com",
   projectId:"so-no-cc57a", storageBucket:"so-no-cc57a.firebasestorage.app",
   messagingSenderId:"571694791559", appId:"1:571694791559:web:8e409728a520e2d370b122" };
