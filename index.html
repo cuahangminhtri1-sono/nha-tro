@@ -2558,7 +2558,8 @@ window.ovPrintBrowser=ovPrintBrowser;
 
 /* ⚙️ CẤU HÌNH BÁN HÀNG — chủ phần mềm chỉnh tại đây */
 const ADMIN_EMAIL = 'cuahangminhtri1@gmail.com';   // email admin (chủ phần mềm)
-const TRIAL_DAYS  = 15;                            // số ngày dùng thử miễn phí
+let   TRIAL_DAYS  = 14;                            // số ngày dùng thử miễn phí — [BV5] = billing/info.ngayThu do app Quản Trị đặt (trống ⇒ 14)
+const APP_VER = "2026-11-26-TS27";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
 const RENEW_PRICE = 50000;                         // giá mặc định 1 tháng (đồng) — admin đổi được
 let   BILLING     = null;                           // nạp từ billing/info nếu admin đã cấu hình
 
@@ -2590,6 +2591,7 @@ function _ms(ts){if(!ts)return 0;if(typeof ts==='number')return ts;if(ts.toMilli
 function _ec(e){return String((e&&(e.code||e.message))||'lỗi không rõ');}
 function _permHint(e){return (e&&e.code==='permission-denied')?' — Firestore Rules CHƯA cập nhật, hãy dán firestore.rules mới (xem Báo cáo).':'';}
 function priceFor(app){var B=BILLING||{};
+  try{ if(app===MA_APP&&window.BV5){ var _g5=window.BV5.giaRieng(app); if(_g5>0) return _g5; } }catch(_e5){}   /* [BV5] giá riêng của khách (Quản Trị đặt trong hồ sơ khách) */
   if(app==='sono')return (B.priceSono>0?B.priceSono:(B.pricePerMonth>0?B.pricePerMonth:10000));
   if(app==='sono_pos')return (B.pricePos>0?B.pricePos:(B.posPricePerMonth>0?B.posPricePerMonth:0));
   if(app==='tro')return (B.priceTro>0?B.priceTro:(B.price>0?B.price:50000));
@@ -2598,7 +2600,7 @@ function priceFor(app){var B=BILLING||{};
 /* ═══ GÓI NĂM (kích cầu): mua 12 tháng TẶNG 2 tháng — chỉ trả tiền 10 tháng ═══ */
 /* Đổi ưu đãi chỉ sửa bảng KM_GIA_HAN. VD thêm 6:1 = mua 6 tháng tặng 1. */
 const KM_GIA_HAN = { 12: 2 };
-function thangTang(m){ return KM_GIA_HAN[Number(m)] || 0; }
+function thangTang(m){ var _k=KM_GIA_HAN; try{ if(window.BV5)_k=window.BV5.kmTu(BILLING,KM_GIA_HAN); }catch(_e5){} return _k[Number(m)] || 0; }   /* [BV5] khuyến mãi = billing/info.kmGiaHan (Quản Trị đặt) */
 function thangTinhTien(m){ m=Number(m)||1; return Math.max(1, m - thangTang(m)); }
 function giaGiaHan(unit, m){ return Math.round((Number(unit)||0) * thangTinhTien(m)); }
 function kmSaveHtml(unit, m){ var b=thangTang(m); if(b<=0) return ''; var full=(Number(unit)||0)*m, save=full-giaGiaHan(unit,m);
@@ -2788,8 +2790,10 @@ function hideAllScreens(){ ['splash','auth-screen','locked-screen','admin-view',
 window.__startApp = function(){
   wireAuthInputs();
   F().onAuth(F().auth, async (user)=>{
-    if(!user){ hideAllScreens(); {const _hf=$('#hotlineFab');if(_hf)_hf.style.display='none';} show('auth-screen'); return; }
+    if(!user){ try{ if(window.BV5)window.BV5.dung(); }catch(e){}   /* [BV5] */
+      hideAllScreens(); {const _hf=$('#hotlineFab');if(_hf)_hf.style.display='none';} show('auth-screen'); return; }
     TS.uid = user.uid;
+    try{ if(window.BV5)window.BV5.batDau(bv5Ctx()); }catch(e){}   /* [BV5] nghe lệnh Quản Trị + giấy phép tức thì */
     /* KHÔNG await: offline promise của setDoc không bao giờ resolve → treo cả quá trình khởi động */
     try{ F().setDoc(F().doc(F().db,'signups',user.uid),{email:user.email,app:'tro'},{merge:true}).catch(function(){}); }catch(e){}
     let acc;
@@ -2811,6 +2815,7 @@ async function bootApp(acc){
   wireNetwork(); updateNetBadge();
   if(acc.trial && acc.until) maybeTrialBanner(acc.until);
   try{ if(window.BV4){ window.BV4.datAcc('tro',acc); if(!acc.admin){ window.BV4.henHetHan('tro',acc.until?new Date(acc.until).getTime():0,bv4KiemHan); window.BV4.nhip('tro',function(){ return TS.uid; },function(){ return bv4Hoi(TS.uid); },bv4BiChoi); } } }catch(e){}   /* [BV4] */
+  try{ if(window.BV5)window.BV5.daMo(acc); }catch(e){}   /* [BV5] */
   go('dashboard');
 }
 
@@ -2891,6 +2896,13 @@ function bv4Gac(uid,r,snap){ try{ return window.BV4?window.BV4.gac('tro',uid,r,s
 function bv4Ctx(){ return { app:'tro', ver:'10.12.0', auth:F().auth, db:F().db, fs:{ doc:F().doc, getDoc:F().getDoc, setDoc:F().setDoc, serverTimestamp:F().serverTimestamp },
   moGiaHan:function(){ try{ window.openRenew(); }catch(e){} }, dangXuat:function(){ try{ window.logoutFromLock(); }catch(e){} },
   thuLai:async function(){ await window.startTrialNow(); return true; } }; }
+/* ═══ [BV5] nối app TrọSafe với khối ĐIỀU KHIỂN TỪ XA dùng chung (cuối trang). Không có khối đó thì app chạy y như cũ. ═══ */
+function bv5Ctx(){ return { app:'tro', ten:'TrọSafe', ver:'10.12.0', build:APP_VER, auth:F().auth, db:F().db, laAdmin:isAdmin(),
+  hanInfo:function(d){ return _hanInfo(d); }, khoa:bv4Khoa, moGiaHan:function(){ try{ window.openRenew(); }catch(e){} },
+  dangXuat:function(){ return F().signOut(F().auth); }, bill:function(){ return BILLING; },
+  flush:function(){ try{ return F().waitForPendingWrites?F().waitForPendingWrites(F().db):null; }catch(e){ return null; } },
+  daGiaHan:function(a){ try{ if(window.BV4)window.BV4.henHetHan('tro',a&&a.until?new Date(a.until).getTime():0,bv4KiemHan); }catch(e){} },
+  capNhatGia:function(){ try{ if(document.getElementById('rnMonths'))window.openRenew(); }catch(e){} } }; }
 function bv4Khoa(acc){ try{ DB.stopLive(); }catch(e){} hideAllScreens(); {const _hf=$('#hotlineFab');if(_hf)_hf.style.display='none';} showLocked(acc); }
 function bv4BiChoi(){ try{ const u=TS.uid; if(!u||isAdmin()||!window.BV4)return;
   window.BV4.biChoi('tro',{ uid:u, hoi:function(){ return bv4Hoi(u); }, docLic:async function(){ const L=await F().getDoc(licRef(u,MA_APP)); return L.exists()?L.data():null; }, khoa:bv4Khoa }); }catch(e){} }
@@ -2919,13 +2931,16 @@ async function showLocked(acc){
       <p>${desc}</p>
       ${btns}
       <a href="tel:0977823979" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#16a34a;color:#fff;border-radius:10px;padding:13px;font-weight:800;text-decoration:none;font-size:15px;margin-top:8px">📞 Gọi hotline hỗ trợ: 0977 823 979</a>
+      ${(window.BV5&&!isAdmin())?'<button class="btn btn-ghost" style="width:100%;margin-top:10px" onclick="window.BV5&&window.BV5.moHopThu()">💬 Nhắn chủ phần mềm</button>':''}
       <button class="btn btn-ghost" style="width:100%;margin-top:10px" onclick="logoutFromLock()">Đăng xuất (${esc(email)})</button>
     </div>`;
   show('locked-screen');
+  try{ if(window.BV5)window.BV5.daKhoa(acc); }catch(e){}   /* [BV5] đang ở màn khoá: Quản Trị gia hạn / mở khoá là app tự vào lại */
   try{ if(window.BV4)window.BV4.tuMo('tro',acc,TS.uid,function(){ return bv4Hoi(TS.uid); },function(){ const e=$('#locked-screen'); return !!(e&&e.style.display!=='none'); }); }catch(e){}   /* [BV4] màn cần nối mạng: có mạng là tự vào lại */
 }
 window.logoutFromLock=async()=>{ try{ await F().signOut(F().auth); location.reload(); }catch(e){} };
 window.startTrialNow=async()=>{
+  try{ if(window.BV5&&!isAdmin()&&await window.BV5.chanThu1May(TS.uid)){ window.BV5.baoThu1May(); return; } }catch(_e5){}   /* [BV5] mỗi máy dùng thử 1 tài khoản (billing/config.thu1May) */
   // ① Doc gốc: TUYỆT ĐỐI không được chứa paidUntil (Rules mới cấm — hạn nằm ở lic/)
   try{
     const root=await F().getDoc(F().doc(F().db,'accounts',TS.uid));
@@ -2946,7 +2961,8 @@ window.startTrialNow=async()=>{
 
 /* ---------- Gia hạn ---------- */
 async function loadBilling(){ try{ const s=await F().getDoc(F().doc(F().db,'billing','info'));
-  if(s.exists())BILLING=s.data(); }catch(e){} }
+  if(s.exists())BILLING=s.data(); }catch(e){}
+  try{ if(window.BV5){ TRIAL_DAYS=window.BV5.ngayThuTu(BILLING); window.BV5.nhanBill(BILLING); } }catch(_e5){} }   /* [BV5] ngày dùng thử + hotline theo Quản Trị */
 window.openRenew=async function(){ await loadBilling();
   const price=priceFor('tro');
   const email=F().auth.currentUser?.email||'';
@@ -2955,14 +2971,11 @@ window.openRenew=async function(){ await loadBilling();
     <div class="modal-body">
       <div class="field"><label>Chọn số tháng</label>
         <select class="inp" id="rnMonths" onchange="rnUpdate()">
-          <option value="1">1 tháng — ${fmt(price)}đ</option>
-          <option value="3">3 tháng — ${fmt(price*3)}đ</option>
-          <option value="6">6 tháng — ${fmt(price*6)}đ</option>
-          <option value="12">12 tháng — ${fmt(giaGiaHan(price,12))}đ 🎁 tặng 2 tháng</option>
+          ${[1,3,6,12].map(m=>'<option value="'+m+'">'+m+' tháng — '+fmt(giaGiaHan(price,m))+'đ'+(thangTang(m)>0?' 🎁 tặng '+thangTang(m)+' tháng':'')+'</option>').join('')}   <!-- [BV5] giá + khuyến mãi theo Quản Trị -->
         </select></div>
       <div id="rnQr" style="text-align:center;margin:12px 0"></div>
       <div class="info-box">Sau khi chuyển khoản, bấm <b>"Tôi đã chuyển"</b> để gửi yêu cầu. Admin sẽ kích hoạt trong ít phút.</div>
-      <div style="text-align:center;margin-top:12px;font-size:.9em;color:var(--gold,#d9b36a)">Cần hỗ trợ hoặc chỉnh sửa? <a href="tel:0977823979" style="color:var(--gold,#d9b36a);font-weight:800;text-decoration:none;white-space:nowrap">📞 Gọi 0977 823 979</a></div>
+      <div style="text-align:center;margin-top:12px;font-size:.9em;color:var(--gold,#d9b36a)">Cần hỗ trợ hoặc chỉnh sửa? <a href="tel:0977823979" style="color:var(--gold,#d9b36a);font-weight:800;text-decoration:none;white-space:nowrap">📞 Gọi 0977 823 979</a>${(window.BV5&&!isAdmin())?' · <a href="javascript:void 0" onclick="window.BV5&&window.BV5.moHopThu()" style="color:var(--gold,#d9b36a);font-weight:800;text-decoration:none;white-space:nowrap">💬 Nhắn</a>':''}</div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="closeModal()">Đóng</button>
@@ -2980,6 +2993,7 @@ function rnUpdate(){ const price=priceFor('tro');
       <div style="margin-top:8px;font-size:13px">🏦 <b>${esc(BILLING.bankName||'')}</b> — ${esc(BILLING.account)}</div>
       <div style="font-size:13px">👤 ${esc(BILLING.accName||'')}</div>
       <div style="margin-top:6px" class="gold"><b>${fmt(amount)}đ</b> · ${months} tháng</div>${kmSaveHtml(price,months)}`;
+    try{ if(window.BV5&&!isAdmin()) window.BV5.ghiDon({ months, amount, noiDung:'TROSAFE '+email }).catch(function(){}); }catch(_e5){}   /* [BV5] đơn chờ ghi lúc hiện mã QR ⇒ máy chủ SePay tự mở hạn được */
   } else {
     box.innerHTML=`<div class="warn-box">Chủ phần mềm chưa cấu hình tài khoản nhận tiền. Vui lòng liên hệ trực tiếp để gia hạn.</div>
       <div class="gold" style="text-align:center"><b>${fmt(amount)}đ</b> · ${months} tháng</div>`;
@@ -2988,8 +3002,9 @@ function rnUpdate(){ const price=priceFor('tro');
 window.rnUpdate=rnUpdate;
 window.submitRenewRequest=async function(){ const months=+$('#rnMonths').value; const price=priceFor('tro');
   try{ const u=F().auth.currentUser;
-    await F().setDoc(F().doc(F().db,'renewalRequests',TS.uid),
-      {uid:TS.uid,app:'tro',email:u?u.email||'':'',months,amount:giaGiaHan(price,months),status:'pending',requestedAt:F().serverTimestamp()},{merge:true});
+    if(window.BV5) await window.BV5.ghiDon({ months, amount:giaGiaHan(price,months), noiDung:'TROSAFE '+(u?u.email||'':''), ck:true });   /* [BV5] đơn {uid}__tro + cờ ck (trước ghi chung doc {uid} với đơn Sổ Nợ) */
+    else await F().setDoc(F().doc(F().db,'renewalRequests',TS.uid+'__tro'),
+      {uid:TS.uid,app:'tro',email:u?u.email||'':'',months,amount:giaGiaHan(price,months),noiDung:'TROSAFE '+(u?u.email||'':''),status:'pending',handledAt:null,requestedAt:F().serverTimestamp()},{merge:true});
     closeModal(); toast('Đã gửi yêu cầu gia hạn. Admin sẽ kích hoạt sớm!','ok','Cảm ơn anh');
   }catch(e){ toast('Không gửi được yêu cầu ['+_ec(e)+']','err'); } };
 
@@ -3389,7 +3404,7 @@ window.FB = { app:fbApp, auth, db,
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const APP_ID = "tro", APP_VERSION = "2.6";
+const APP_ID = "tro", APP_VERSION = "2026-11-26-TS27";
 const FB = { apiKey:"AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k", authDomain:"so-no-cc57a.firebaseapp.com",
   projectId:"so-no-cc57a", storageBucket:"so-no-cc57a.firebasestorage.app",
   messagingSenderId:"571694791559", appId:"1:571694791559:web:8e409728a520e2d370b122" };
@@ -4260,5 +4275,535 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, serv
 })();
 </script>
 <!-- ═══ HẾT [BV4] ═══ -->
+<!-- ═══ [BV5] ĐIỀU KHIỂN TỪ XA · GIẤY PHÉP TỨC THÌ · BẢNG GIÁ THEO QUẢN TRỊ (khối dùng chung 4 app) ═══ -->
+<script>
+/* ══════════════════════════════════════════════════════════════════════════════════════════════
+   [BV5] ĐIỀU KHIỂN TỪ XA · GIẤY PHÉP TỨC THÌ · BẢNG GIÁ THEO QUẢN TRỊ — bản 2026-11-26-BV5
+   Dùng chung cho 4 app: Quản Lý Cafe · TrọSafe · NhàXe Pro · Xe Hợp Đồng ⇒ ngang Sổ Nợ / Cân Gà Pro / Gà Nòi QT:
+   1) Kênh từ xa accounts/{uid}.remote (app Quản Trị ghi, khách chỉ đọc): msg (thanh trên đầu / hộp giữa màn) ·
+      reload (thanh "Có bản mới") · logout (buộc đăng nhập lại mọi máy) · hotro (chủ phần mềm trả lời tin nhắn).
+   2) Giấy phép tức thì: nghe accounts/{uid}/lic/{app} — Quản Trị khoá là app khoá ngay; gia hạn / mở khoá là app tự mở lại.
+   3) Hộp thư hỗ trợ hotro/{tid} + tin/{mid} (khuôn y Sổ Nợ / Cân Gà Pro — Rules VÁ Z8): "💬 Nhắn chủ phần mềm".
+   4) Theo đúng bảng giá của Quản Trị: giá riêng từng khách (accounts/{uid}.giaRieng.<app>) · khuyến mãi (billing/info.kmGiaHan)
+      · số ngày dùng thử (billing/info.ngayThu) · hotline (billing/info.hotline) · mỗi máy dùng thử 1 tài khoản (billing/config.thu1May).
+   5) Đơn gia hạn renewalRequests/{uid}__{app} (trước đây Cafe · TrọSafe · NhàXe ghi chung doc {uid} với đơn Sổ Nợ ⇒ đè đơn của nhau).
+   App gọi: BV5.batDau(ctx) lúc biết tài khoản · BV5.daMo(acc) khi đã mở app · BV5.daKhoa(acc) khi hiện màn khoá · BV5.dung() khi đăng xuất.
+   Thư viện Firestore lấy ĐÚNG bản app đang dùng (cùng địa chỉ ⇒ cùng một thư viện, cùng db). Không có khối này / khối lỗi
+   ⇒ app chạy y như cũ (mọi móc trong app đều bọc try và hỏi window.BV5 trước). Không ghi gì vào kho dữ liệu của app.
+   ══════════════════════════════════════════════════════════════════════════════════════════════ */
+(function(){
+  'use strict';
+  if(window.BV5) return;
+  var BAN = '2026-11-26-BV5', HOT_GOC = '0977823979', N = 86400000, KEY_DEV = 'rmt_dev_v1';
+  var S = { o:null, admin:false, uid:'', email:'', fs:null, fsP:null, acc:null, accCo:false, huyAcc:null, huyLic:null,
+            lic:undefined, mo:undefined, khoaLy:'', cfg:null, cfgP:null, dx:false, henMo:0, donCuoi:'', bill:null, obs:null, hotDang:'',
+            ht:{ ds:[], tid:'', tin:[], huy:null, loi:'', bao:'', dang:false } };
+
+  /* ─────────── TIỆN ÍCH ─────────── */
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function LS(k, d){ try{ var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; }catch(e){ return d; } }
+  function LSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  function msOf(v){
+    try{ if(v == null || v === '') return 0; if(typeof v.toMillis === 'function') return v.toMillis();
+      if(v instanceof Date) return isNaN(v) ? 0 : v.getTime(); if(typeof v === 'number') return isFinite(v) ? v : 0;
+      if(typeof v.seconds === 'number') return v.seconds * 1000; var d = new Date(v); return isNaN(d) ? 0 : d.getTime(); }catch(e){ return 0; }
+  }
+  function ngayVN(ms){ if(!ms) return '—'; var d = new Date(ms); return isNaN(d) ? '—' : d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); }
+  function app(){ return (S.o && S.o.app) || ''; }
+  function ten(){ return (S.o && S.o.ten) || 'app'; }
+  function kXem(){ return 'bv5_xem_' + app(); }
+  function kHt(){ return 'bv5_ht_' + app(); }
+  function goi(ten_, a){ try{ var f = S.o && S.o[ten_]; if(typeof f === 'function') return f(a); }catch(e){} if(ten_ === 'moLai'){ try{ location.reload(); }catch(e){} } return undefined; }
+  function flushCo(){ return Promise.race([ Promise.resolve().then(function(){ return goi('flush'); }).catch(function(){}), new Promise(function(z){ setTimeout(z, 3000); }) ]); }
+  function napFs(){
+    if(S.fs) return Promise.resolve(S.fs);
+    if(!S.o || !S.o.ver) return Promise.reject(new Error('bv5-chua-batdau'));
+    if(!S.fsP) S.fsP = import('https://www.gstatic.com/firebasejs/' + S.o.ver + '/firebase-firestore.js')
+      .then(function(m){ S.fs = m; return m; }, function(e){ S.fsP = null; throw e; });
+    return S.fsP;
+  }
+
+  /* ─────────── GIAO DIỆN (thanh trên đầu · hộp giữa màn · báo nhỏ) — mọi lớp mang tiền tố bv5- ─────────── */
+  var F_ = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  function css(){
+    if($('bv5-css')) return;
+    var s = document.createElement('style'); s.id = 'bv5-css';
+    s.textContent =
+      '#bv5-bar{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147483200;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:#111826;color:#fff;font:600 14px/1.45 ' + F_ + ';box-shadow:0 8px 28px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.16);box-sizing:border-box}'
+      + '#bv5-bar.rl{background:#1e3a8a}#bv5-bar.ht{background:#065f46}'
+      + '#bv5-bar .t{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word}'
+      + '#bv5-bar button{flex:none;border:0;border-radius:9px;padding:8px 12px;font:700 13px/1.2 ' + F_ + ';cursor:pointer;background:#22c55e;color:#052e16}'
+      + '#bv5-bar button.x{background:rgba(255,255,255,.16);color:#fff;padding:8px 11px}'
+      + '#bv5-mask{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483400;background:rgba(5,8,15,.62);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box}'
+      + '#bv5-mask .bv5-c{width:100%;max-width:440px;max-height:calc(100vh - 28px);overflow:auto;background:#fff;color:#14171f;border-radius:16px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.45);font:15px/1.5 ' + F_ + ';box-sizing:border-box;text-align:left}'
+      + '#bv5-mask h4{margin:0 0 8px;font-size:17px;line-height:1.35;color:#14171f}'
+      + '#bv5-mask .bv5-tx{white-space:pre-wrap;word-break:break-word;margin:0 0 10px}'
+      + '#bv5-mask .bv5-b{display:block;width:100%;margin-top:8px;border:1px solid #d5d9e2;background:#f4f6fa;color:#14171f;border-radius:11px;padding:12px;font:700 15px/1.3 ' + F_ + ';cursor:pointer;text-align:center;text-decoration:none;box-sizing:border-box}'
+      + '#bv5-mask .bv5-b.pri{background:#16a34a;border-color:#16a34a;color:#fff}'
+      + '#bv5-mask .bv5-b:disabled{opacity:.6}'
+      + '#bv5-mask .bv5-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}'
+      + '#bv5-mask .bv5-xb{flex:none;border:0;background:#eef1f6;color:#14171f;border-radius:9px;width:36px;height:36px;font-size:16px;cursor:pointer}'
+      + '#bv5-mask .bv5-htb{max-height:46vh;overflow:auto;background:#f6f8fb;border-radius:12px;padding:10px;margin-bottom:8px}'
+      + '#bv5-mask .bv5-bb{max-width:86%;margin:6px 0;padding:8px 10px;border-radius:12px;white-space:pre-wrap;word-break:break-word;font-size:14px;color:#14171f}'
+      + '#bv5-mask .bv5-bb small{display:block;opacity:.6;font-size:11px;margin-top:3px}'
+      + '#bv5-mask .bv5-bk{margin-left:auto;background:#dcfce7}#bv5-mask .bv5-bq{margin-right:auto;background:#fff;border:1px solid #e3e7ee}'
+      + '#bv5-mask .bv5-ve{padding:10px;border-radius:10px;background:#fff;border:1px solid #e3e7ee;margin-bottom:6px;cursor:pointer;color:#14171f}'
+      + '#bv5-mask .bv5-ve.moi{border-color:#16a34a;background:#f0fdf4}#bv5-mask .bv5-ve small{display:block;opacity:.65}'
+      + '#bv5-mask .bv5-bao{padding:9px 11px;border-radius:10px;margin:6px 0;font-size:14px;background:#fff7ed;border:1px solid #fed7aa;color:#14171f}'
+      + '#bv5-mask .bv5-bao.ok{background:#f0fdf4;border-color:#bbf7d0}#bv5-mask .bv5-bao.x{background:#fef2f2;border-color:#fecaca}'
+      + '#bv5-mask .bv5-hint{font-size:13px;opacity:.75;margin:6px 0;color:#14171f}'
+      + '#bv5-mask textarea{width:100%;box-sizing:border-box;border:1px solid #cfd5df;border-radius:10px;padding:10px;font:15px/1.45 ' + F_ + ';resize:vertical;min-height:84px;color:#14171f;background:#fff}'
+      + '#bv5-mask .bv5-mo{opacity:.65;text-align:center;margin:12px 0}'
+      + '#bv5-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483550;background:#111826;color:#fff;padding:11px 16px;border-radius:10px;font:600 14px/1.45 ' + F_ + ';max-width:88%;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.4)}'
+      + '#bv5-toast[hidden]{display:none}';
+    (document.head || document.documentElement).appendChild(s);
+  }
+  var _tt = 0;
+  function toast(m, ms){
+    try{ css(); var t = $('bv5-toast');
+      if(!t){ t = document.createElement('div'); t.id = 'bv5-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+      t.textContent = m; t.hidden = false; clearTimeout(_tt); _tt = setTimeout(function(){ t.hidden = true; }, ms || 4200); }catch(e){}
+  }
+  function thanh(loai, text, nhan, onNhan, choTat, onTat){
+    xoaThanh(); css();
+    var d = document.createElement('div'); d.id = 'bv5-bar'; d.className = loai; d.setAttribute('role', 'status');
+    d.innerHTML = '<div class="t">' + esc(text) + '</div>' + (nhan ? '<button type="button" data-r="ok">' + esc(nhan) + '</button>' : '')
+      + (choTat ? '<button type="button" class="x" data-r="x" aria-label="Đóng">✕</button>' : '');
+    document.body.appendChild(d);
+    d.addEventListener('click', function(e){ var b = e.target && e.target.closest ? e.target.closest('[data-r]') : null; if(!b) return;
+      if(b.getAttribute('data-r') === 'ok'){ if(onNhan) onNhan(); }
+      else { xoaThanh(); if(onTat) onTat(); setTimeout(function(){ if(!$('bv5-bar') && !$('bv5-mask')) xuLyTuXa(); }, 0); } });   /* tắt thanh này ⇒ thanh đang chờ (vd. trả lời hỗ trợ) hiện liền */
+  }
+  function xoaThanh(loai){ var e = $('bv5-bar'); if(e && (!loai || e.className === loai)) e.remove(); }
+  function moMask(html, k){
+    dongMask(true); css();
+    var d = document.createElement('div'); d.id = 'bv5-mask'; d.setAttribute('data-k', k || '');
+    d.innerHTML = '<div class="bv5-c" role="dialog" aria-modal="true">' + html + '</div>';
+    d.addEventListener('keydown', function(e){ e.stopPropagation(); });
+    d.addEventListener('click', function(e){ if(e.target === d && k !== 'tin') dongMask(); });
+    document.body.appendChild(d);
+    return d;
+  }
+  function dongMask(imLang){
+    var e = $('bv5-mask'); if(!e) return;
+    e.remove(); htDungNghe();
+    if(!imLang) setTimeout(function(){ if(!$('bv5-mask')) xuLyTuXa(); }, 0);   /* tin / trả lời đến lúc hộp thoại đang mở ⇒ đóng xong hiện liền */
+  }
+
+  /* ─────────── BẢNG GIÁ · CÔNG TẮC THEO APP QUẢN TRỊ ─────────── */
+  /* Khuyến mãi: billing/info.kmGiaHan có ⇒ thay TRỌN bảng (y apCauHinh() của Quản Trị); không có ⇒ bảng mặc định của app */
+  function kmTu(B, md){
+    try{
+      B = B || {};
+      if(B.kmGiaHan && typeof B.kmGiaHan === 'object' && !Array.isArray(B.kmGiaHan)){
+        var o = {}; for(var k in B.kmGiaHan){ var m = Math.floor(Number(k)), g = Math.floor(Number(B.kmGiaHan[k])); if(m >= 2 && m <= 24 && g >= 1 && g < m) o[m] = g; }
+        return o;
+      }
+    }catch(e){}
+    return md || { 12:2 };
+  }
+  /* Số ngày dùng thử: billing/info.ngayThu (1–14) — trống ⇒ 14 (y ngayThu() của Quản Trị) */
+  function ngayThuTu(B){ var n = Math.floor(Number((B || {}).ngayThu)); return n >= 1 && n <= 14 ? n : 14; }
+  /* Giá riêng của khách đang đăng nhập (Quản Trị đặt trong hồ sơ khách) — 0 = dùng bảng giá chung */
+  function giaRieng(a){
+    try{
+      if(S.admin || !S.uid) return 0;
+      var g = S.acc && S.acc.giaRieng;
+      if(!S.accCo){ var c = LS('bv5_acc_' + app(), null); g = (c && c.uid === S.uid) ? c.giaRieng : null; }
+      var v = (g && typeof g === 'object' && !Array.isArray(g)) ? Number(g[a || app()]) : 0;
+      return v > 0 ? Math.round(v) : 0;
+    }catch(e){ return 0; }
+  }
+  function nhanBill(B){ try{ if(B && typeof B === 'object') S.bill = B; hotlineSoat(); }catch(e){} }
+  function hotline(){
+    var B = S.bill; try{ if(!B && S.o && S.o.bill) B = S.o.bill(); }catch(e){}
+    var h = String((B && B.hotline) || '').replace(/[^0-9]/g, '');
+    return /^0[0-9]{8,10}$/.test(h) ? h : HOT_GOC;
+  }
+  function hotTxt(){ var h = hotline(); return h.length === 10 ? h.slice(0, 4) + ' ' + h.slice(4, 7) + ' ' + h.slice(7) : h; }
+  /* Hotline đổi trong Quản Trị ⇒ sửa các nút gọi tel:0977823979 của app (chỉ nút gọi — không đụng chữ khác). Trùng số gốc ⇒ không làm gì. */
+  function hotlineSua(){
+    try{
+      var h = hotline(); if(h === HOT_GOC) return;
+      var tx = hotTxt(), ds = document.querySelectorAll('a[href^="tel:' + HOT_GOC + '"]');
+      for(var i = 0; i < ds.length; i++){
+        var a = ds[i]; a.setAttribute('href', 'tel:' + h);
+        var w = document.createTreeWalker(a, NodeFilter.SHOW_TEXT, null, false), n;
+        while((n = w.nextNode())){ var v = n.nodeValue; if(v.indexOf('0977 823 979') >= 0 || v.indexOf(HOT_GOC) >= 0) n.nodeValue = v.split('0977 823 979').join(tx).split(HOT_GOC).join(h); }
+      }
+    }catch(e){}
+  }
+  function hotlineSoat(){
+    try{
+      var h = hotline();
+      if(h === HOT_GOC){ if(S.obs){ S.obs.disconnect(); S.obs = null; } return; }
+      hotlineSua();
+      if(!S.obs && window.MutationObserver && document.body){
+        var hen = 0;
+        S.obs = new MutationObserver(function(){ if(hen) return; hen = setTimeout(function(){ hen = 0; hotlineSua(); }, 60); });
+        S.obs.observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:['href'] });
+      }
+    }catch(e){}
+  }
+  function napBill(){
+    if(S.bill) return Promise.resolve(S.bill);
+    return napFs().then(function(f){ return f.getDoc(f.doc(S.o.db, 'billing', 'info')); })
+      .then(function(s){ if(!S.bill && s && s.exists && s.exists()) S.bill = s.data() || {}; hotlineSoat(); return S.bill; }, function(){ return null; });
+  }
+  function napCfg(){
+    if(S.cfg) return Promise.resolve(S.cfg);
+    if(S.cfgP) return S.cfgP;
+    S.cfgP = napFs().then(function(f){ return f.getDoc(f.doc(S.o.db, 'billing', 'config')); })
+      .then(function(s){ S.cfg = (s && s.exists && s.exists()) ? (s.data() || {}) : {}; LSet('bv5_cfg', S.cfg); return S.cfg; },
+            function(){ var c = LS('bv5_cfg', null); return c || {}; })
+      .then(function(c){ S.cfgP = null; return c; });
+    return S.cfgP;
+  }
+
+  /* ─────────── MỖI MÁY DÙNG THỬ 1 TÀI KHOẢN (rmt_dev_v1 — chung với Sổ Nợ · Cân Gà Pro · Gà Nòi QT cùng tên miền) ─────────── */
+  function maMay(){
+    try{ var o = JSON.parse(localStorage.getItem(KEY_DEV) || '{}') || {};
+      if(typeof o.id !== 'string' || !/^[a-z0-9]{8,40}$/.test(o.id)){
+        o.id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)).replace(/[^a-z0-9]/g, '').slice(0, 40);
+        localStorage.setItem(KEY_DEV, JSON.stringify(o)); }
+      return o.id; }catch(e){ return ''; }
+  }
+  function mayCoTaiKhoanKhac(uid){ try{ var o = JSON.parse(localStorage.getItem(KEY_DEV) || '{}') || {}; return Array.isArray(o.uids) && o.uids.some(function(x){ return typeof x === 'string' && x && x !== uid; }); }catch(e){ return false; } }
+  function ghiMay(uid){
+    try{ if(!uid) return; maMay(); var o = JSON.parse(localStorage.getItem(KEY_DEV) || '{}') || {};
+      var ds = Array.isArray(o.uids) ? o.uids.filter(function(x){ return typeof x === 'string' && x && x.length <= 128; }) : [];
+      var i = ds.indexOf(uid); if(i >= 0) ds.splice(i, 1); ds.push(uid); if(ds.length > 12) ds = ds.slice(ds.length - 12);
+      o.uids = ds; localStorage.setItem(KEY_DEV, JSON.stringify(o)); }catch(e){}
+  }
+  /* true ⇒ KHÔNG mở dùng thử (máy đã có tài khoản khác, công tắc thu1May đang bật — mặc định bật) */
+  function chanThu1May(uid){
+    if(S.admin) return Promise.resolve(false);
+    return napCfg().then(function(c){ return (c || {}).thu1May === false ? false : mayCoTaiKhoanKhac(uid); }, function(){ return mayCoTaiKhoanKhac(uid); });
+  }
+  function baoThu1May(){
+    try{ window.__bv4DaBao = true; }catch(e){}
+    moMask('<h4>📱 Máy này đã có tài khoản khác</h4><p class="bv5-tx">Điện thoại này đã có <b>tài khoản khác</b> đăng nhập. Mỗi máy chỉ dùng thử 1 tài khoản — hãy đăng nhập lại tài khoản cũ để dùng tiếp, hoặc mua gói để dùng tài khoản này.</p>'
+      + '<button type="button" class="bv5-b pri" data-bv5="giahan">💳 Mua gói</button>'
+      + '<button type="button" class="bv5-b" data-bv5="hotro">💬 Nhắn chủ phần mềm</button>'
+      + '<a class="bv5-b" href="tel:' + esc(hotline()) + '">📞 Gọi ' + esc(hotTxt()) + '</a>'
+      + '<button type="button" class="bv5-b" data-bv5="dongmask">Đóng</button>', 'may');
+  }
+
+  /* ─────────── ĐƠN GIA HẠN renewalRequests/{uid}__{app} (máy chủ SePay / app Quản Trị khớp tiền về với đơn chờ) ─────────── */
+  function ghiDon(x){
+    try{
+      x = x || {};
+      if(!S.o || S.admin) return Promise.resolve(false);
+      var u = S.o.auth && S.o.auth.currentUser; if(!u) return Promise.resolve(false);
+      var thang = Math.floor(Number(x.months)) || 1, tien = Math.round(Number(x.amount)) || 0;
+      if(!(tien > 0) || thang < 1 || thang > 24) return Promise.resolve(false);
+      var khoa = u.uid + '|' + thang + '|' + tien;
+      if(!x.ck && khoa === S.donCuoi) return Promise.resolve(true);
+      if(!x.ck) S.donCuoi = khoa;
+      return napFs().then(function(f){
+        var d = { uid:u.uid, app:S.o.app, email:u.email || '', months:thang, amount:tien, noiDung:String(x.noiDung || '').slice(0, 300),
+                  requestedAt:f.serverTimestamp(), status:'pending', handledAt:null };
+        if(x.ck) d.ck = { luc:f.serverTimestamp(), thang:thang, tien:tien };
+        return f.setDoc(f.doc(S.o.db, 'renewalRequests', u.uid + '__' + S.o.app), d, { merge:true });
+      }).then(function(){ return true; }, function(e){ if(!x.ck) S.donCuoi = ''; throw e; });
+    }catch(e){ return Promise.reject(e); }
+  }
+
+  /* ─────────── BẮT ĐẦU / DỪNG (app gọi) ─────────── */
+  function batDau(o){
+    try{
+      dung();
+      if(!o || !o.app || !o.auth || !o.db || !o.ver) return;
+      S.o = o; css();
+      var u = o.auth.currentUser; if(!u) return;
+      S.uid = u.uid; S.email = u.email || ''; S.admin = !!o.laAdmin;
+      try{ var B0 = o.bill && o.bill(); if(B0) S.bill = B0; }catch(e){}
+      if(S.admin) return;                                  /* chủ phần mềm: không nghe lệnh, không tự khoá */
+      ghiMay(S.uid);
+      var my = S.uid;
+      napFs().then(function(f){
+        if(S.uid !== my || !S.o) return;
+        S.huyAcc = f.onSnapshot(f.doc(o.db, 'accounts', my), { includeMetadataChanges:true }, function(s){
+          if(S.uid !== my || s.metadata.fromCache || s.metadata.hasPendingWrites) return;   /* chỉ tin lời MÁY CHỦ */
+          var giaCu = giaRieng(o.app);
+          S.acc = s.exists() ? (s.data() || {}) : {}; S.accCo = true;
+          LSet('bv5_acc_' + o.app, { uid:my, giaRieng:(S.acc.giaRieng && typeof S.acc.giaRieng === 'object') ? S.acc.giaRieng : null, t:Date.now() });
+          xuLyTuXa();
+          if(giaRieng(o.app) !== giaCu) goi('capNhatGia');
+        }, function(){});
+        S.huyLic = f.onSnapshot(f.doc(o.db, 'accounts', my, 'lic', o.app), { includeMetadataChanges:true }, function(s){
+          if(S.uid !== my || s.metadata.fromCache || s.metadata.hasPendingWrites) return;
+          xuLyLic(s.exists() ? (s.data() || {}) : null);
+        }, function(){});
+      }).catch(function(){});
+      napCfg().catch(function(){});
+      if(S.bill) hotlineSoat(); else napBill().catch(function(){});
+    }catch(e){}
+  }
+  function dung(){
+    try{ if(S.huyAcc) S.huyAcc(); }catch(e){} try{ if(S.huyLic) S.huyLic(); }catch(e){}
+    clearTimeout(S.henMo);
+    S.huyAcc = S.huyLic = null; S.uid = ''; S.email = ''; S.acc = null; S.accCo = false; S.lic = undefined; S.mo = undefined;
+    S.khoaLy = ''; S.dx = false; S.henMo = 0; S.donCuoi = ''; S.admin = false;
+    try{ xoaThanh(); dongMask(true); }catch(e){}
+  }
+
+  /* ─────────── GIẤY PHÉP TỨC THÌ ─────────── */
+  function trangThai(d){
+    if(d === null) return { co:false, ok:false, r:null, han:0 };
+    var r = null; try{ r = S.o.hanInfo(d); }catch(e){ r = null; }
+    if(!r) r = { ok:false, reason:'nohan' };                 /* doc có mà không hạn, không vĩnh viễn ⇒ máy chủ chặn */
+    return { co:true, ok:!!r.ok, r:r, han:r.until ? msOf(r.until) : 0 };
+  }
+  function xuLyLic(d){
+    var moi = trangThai(d), cu = S.lic;
+    S.lic = moi;
+    if(cu && cu.co && moi.co && cu.ok && moi.ok && moi.han && cu.han && moi.han > cu.han + N / 2){
+      toast('✅ Đã gia hạn ' + ten() + ' tới ' + ngayVN(moi.han) + '. Cảm ơn bạn!', 5000);
+      S.donCuoi = '';                                      /* đã gia hạn ⇒ lần gia hạn sau (cùng số tháng / tiền) vẫn ghi đơn chờ mới */
+      goi('daGiaHan', moi.r);
+    }
+    soatLic();
+  }
+  /* App đang MỞ mà máy chủ báo hết quyền ⇒ khoá ngay. App đang ở MÀN KHOÁ mà máy chủ báo còn quyền ⇒ tự mở lại.
+     Lúc app còn đang khởi động (chưa daMo / daKhoa) ⇒ chỉ ghi nhận, không làm gì (app tự quyết theo luồng của nó). */
+  function soatLic(){
+    var L = S.lic; if(!L || !S.o || S.admin) return;
+    if(S.mo === true){
+      if(L.co && !L.ok){ S.mo = false; S.khoaLy = (L.r && L.r.reason) || 'x'; goi('khoa', L.r); }
+    } else if(S.mo === false){
+      if(L.co && L.ok) henMoLai();
+    }
+  }
+  function henMoLai(){
+    if(S.henMo) return;
+    S.henMo = setTimeout(function(){
+      S.henMo = 0;
+      if(S.mo !== false || !S.lic || !S.lic.ok || !S.o) return;
+      var k = 'bv5_ml_' + app(), o = {}; try{ o = JSON.parse(sessionStorage.getItem(k) || '{}') || {}; }catch(e){ o = {}; }
+      var now = Date.now(); if(!(now - (Number(o.t) || 0) < 60000)) o = { t:now, n:0 };
+      if((Number(o.n) || 0) >= 2) return;                   /* chống tải lại lặp */
+      o.n = (Number(o.n) || 0) + 1; try{ sessionStorage.setItem(k, JSON.stringify(o)); sessionStorage.setItem('bv5_vuamo_' + app(), String(S.lic.han || 1)); }catch(e){}
+      goi('moLai');
+    }, 1500);
+  }
+  function daMo(acc){
+    try{
+      if(!S.o || S.admin) return;
+      S.mo = true; S.khoaLy = '';
+      var k = 'bv5_vuamo_' + app(), v = null; try{ v = sessionStorage.getItem(k); sessionStorage.removeItem(k); }catch(e){}
+      if(v){ var h = Number(v); toast('✅ ' + ten() + ' đã mở' + (h > 1 ? ' — hạn tới ' + ngayVN(h) : '') + '. Cảm ơn bạn!', 5000); }
+      soatLic();
+    }catch(e){}
+  }
+  function daKhoa(acc){
+    try{ if(!S.o || S.admin) return; S.mo = false; S.khoaLy = (acc && acc.reason) || 'x'; soatLic(); }catch(e){}
+  }
+
+  /* ─────────── KÊNH TỪ XA (accounts/{uid}.remote — Quản Trị ghi, khách chỉ đọc) ─────────── */
+  function xuLyTuXa(){
+    try{
+      if(!S.o || S.admin) return;
+      var r = (S.acc && S.acc.remote) || {}, xem = LS(kXem(), {}) || {};
+      if(r.logout && r.logout.id && r.logout.at) dangXuatNeuCu(r.logout);
+      if(r.reload && r.reload.id && xem.rl !== r.reload.id){
+        thanh('rl', '✨ Có bản mới của ' + ten() + ' — bấm Cập nhật (dữ liệu đã lưu vẫn giữ nguyên)', 'Cập nhật ngay', function(){
+          var v = LS(kXem(), {}) || {}; v.rl = r.reload.id; LSet(kXem(), v); capNhatApp(); }, false);
+        return;
+      }
+      if(!(r.reload && r.reload.id) && xem.rl){ delete xem.rl; LSet(kXem(), xem); }
+      xoaThanh('rl');
+      var h = r.hotro;
+      if(h && h.id && S.ht.tid === h.id && $('bv5-htb') && coTraLoi()) daXemTraLoi();   /* đang mở đúng cuộc đó ⇒ đã thấy trả lời ngay trên màn */
+      var choHt = !!(h && h.id && coTraLoi());   /* trả lời riêng cho khách xếp TRƯỚC tin thường — xem / tắt xong là tin thường hiện tiếp */
+      var m = r.msg;
+      if(!m || !m.id || !m.text){ xoaThanh('tin'); var mk = $('bv5-mask'); if(mk && mk.getAttribute('data-k') === 'tin') dongMask(true); }
+      else if(xem.msg !== m.id){
+        if(m.muc === 'warn'){
+          /* khách đang mở hộp thoại (đang gõ tin hỗ trợ…) ⇒ KHÔNG đè lên làm mất chữ; đóng hộp thoại là hiện ngay */
+          if(!$('bv5-mask')) moMask('<h4>📢 Thông báo từ chủ phần mềm</h4><p class="bv5-tx">' + esc(m.text) + '</p><button type="button" class="bv5-b pri" data-bv5="daxemtin" data-id="' + esc(m.id) + '">Đã hiểu</button>', 'tin');
+        } else if(!choHt) thanh('tin', '📢 ' + m.text, '', null, true, function(){ var v = LS(kXem(), {}) || {}; v.msg = m.id; LSet(kXem(), v); });
+      }
+      var bh = $('bv5-bar');
+      if(choHt && !$('bv5-mask') && (!bh || bh.className === 'tin'))
+        thanh('ht', '💬 Chủ phần mềm đã trả lời tin nhắn của bạn', 'Xem', function(){ xoaThanh(); moHopThu(); }, true, function(){ daXemTraLoi(); });
+    }catch(e){}
+  }
+  function coTraLoi(){
+    var h = S.acc && S.acc.remote && S.acc.remote.hotro; if(!h || !h.id) return false;
+    var da = LS(kHt(), {}) || {}; return (Number(h.n) || 0) > (Number(da[h.id]) || 0);
+  }
+  function daXemTraLoi(){
+    var h = S.acc && S.acc.remote && S.acc.remote.hotro; if(!h || !h.id) return;
+    var da = LS(kHt(), {}) || {}; da[h.id] = Number(h.n) || 0; LSet(kHt(), da);
+  }
+  function dangXuatNeuCu(lo){
+    try{
+      if(S.dx || !S.uid) return;
+      var luc = msOf(lo.at); if(!luc) return;
+      var u = S.o.auth.currentUser; if(!u || u.uid !== S.uid || typeof u.getIdTokenResult !== 'function') return;
+      var my = S.uid;
+      u.getIdTokenResult().then(function(r){
+        var phien = Date.parse((r && r.authTime) || '');
+        if(!phien || isNaN(phien) || phien >= Math.floor(luc / 1000) * 1000 || S.dx || S.uid !== my) return;   /* giờ đăng nhập của Firebase chỉ tính tới giây */
+        S.dx = true;
+        try{ alert('🔐 Chủ phần mềm yêu cầu đăng nhập lại trên máy này.\n\nBấm OK rồi đăng nhập bằng email + mật khẩu của bạn. Dữ liệu của bạn vẫn còn nguyên.'); }catch(e){}
+        return flushCo().then(function(){ return goi('dangXuat'); }).catch(function(){})
+          .then(function(){ setTimeout(function(){ try{ location.reload(); }catch(e){} }, 300); });
+      }).catch(function(){});
+    }catch(e){}
+  }
+  function capNhatApp(){
+    flushCo().then(function(){
+      var sw = navigator.serviceWorker;
+      return (sw && sw.getRegistration ? sw.getRegistration() : Promise.resolve(null)).then(function(r){
+        if(!r) return;
+        return r.update().then(function(){ if(r.waiting){ try{ r.waiting.postMessage('SKIP_WAITING'); }catch(e){} } }).catch(function(){});
+      }).catch(function(){});
+    }).then(function(){ setTimeout(function(){ try{ location.reload(); }catch(e){} }, 400); });
+  }
+
+  /* ─────────── HỘP THƯ HỖ TRỢ (hotro — y khuôn Sổ Nợ / Cân Gà Pro; app Quản Trị 5.1+ trả lời) ─────────── */
+  function moTaLoiHT(e){
+    var c = String((e && e.code) || ''), m = String((e && e.message) || e || '');
+    if(/permission-denied/.test(c)) return 'Hộp thư chưa mở trên máy chủ. Gấp thì gọi ' + hotTxt() + '.';
+    if(/unavailable|network|offline/i.test(c + m) || navigator.onLine === false) return 'Máy đang mất mạng — có mạng lại rồi thử lại nhé.';
+    return 'Chưa gửi / tải được (' + (c || m).slice(0, 60) + '). Gấp thì gọi ' + hotTxt() + '.';
+  }
+  function moTaLic(){
+    var L = S.lic; if(!L) return 'đang kiểm tra'; if(!L.co) return 'chưa có giấy phép';
+    if(L.ok) return L.han ? 'còn hạn tới ' + ngayVN(L.han) : 'không thời hạn';
+    var r = L.r || {}; return r.reason === 'locked' ? 'đang khoá' : r.reason === 'expired' ? 'hết hạn ' + ngayVN(L.han) : (r.reason || 'không rõ');
+  }
+  function hopDen(){
+    try{
+      return JSON.stringify({ app:app(), build:String((S.o && S.o.build) || ''), bv5:BAN, st:moTaLic(), mo:S.mo === true, khoa:S.khoaLy || '',
+        on:navigator.onLine !== false, w:innerWidth, h:innerHeight, may:maMay(), ua:String(navigator.userAgent || '').slice(0, 200) }).slice(0, 3900);
+    }catch(e){ return ''; }
+  }
+  function htDungNghe(){ var H = S.ht; if(H.huy){ try{ H.huy(); }catch(x){} H.huy = null; } }
+  function moHopThu(){
+    if(!S.o || !S.uid){ toast('Đăng nhập rồi mới nhắn được cho chủ phần mềm'); return; }
+    if(S.admin){ toast('Tài khoản chủ phần mềm trả lời khách trong app Quản Trị'); return; }
+    var H = S.ht, my = S.uid;
+    moMask('<div class="bv5-hd"><b>💬 Hỏi · báo lỗi cho chủ phần mềm</b><button type="button" class="bv5-xb" data-bv5="dongmask" aria-label="Đóng">✕</button></div>'
+      + '<div class="bv5-htb" id="bv5-htb"><p class="bv5-mo">Đang tải…</p></div><div id="bv5-htf"></div>', 'ht');
+    H.tid = ''; H.ds = []; H.loi = ''; H.bao = '';
+    napFs().then(function(f){
+      return f.getDocs(f.query(f.collection(S.o.db, 'hotro'), f.where('uid', '==', my), f.limit(30))).then(function(s){
+        s.forEach(function(x){ var o = x.data() || {}; o.id = x.id; H.ds.push(o); });
+        H.ds.sort(function(a, b){ return msOf(b.cap) - msOf(a.cap); });
+      });
+    }).catch(function(e){ H.loi = moTaLoiHT(e); }).then(function(){
+      if(!$('bv5-htb') || S.uid !== my) return;
+      var h = S.acc && S.acc.remote && S.acc.remote.hotro;
+      if(h && h.id && coTraLoi() && H.ds.some(function(x){ return x.id === h.id; })) return moCuoc(h.id);
+      veDsHT();
+    });
+  }
+  function veDsHT(){
+    var H = S.ht, b = $('bv5-htb'), f = $('bv5-htf'); if(!b || !f) return;
+    H.tid = ''; htDungNghe();
+    if(!H.ds.length && !H.loi) return veMoiHT();
+    b.innerHTML = (H.loi ? '<div class="bv5-bao x">' + esc(H.loi) + '</div>' : '')
+      + H.ds.map(function(t){ return '<div class="bv5-ve' + (t.moiQT ? ' moi' : '') + '" data-bv5="mocuoc" data-id="' + esc(t.id) + '"><b>' + esc(t.tieuDe || '(không tiêu đề)')
+        + (t.moiQT ? ' · 💬 có trả lời' : (t.tt === 'xong' ? ' · ✅ xong' : '')) + '</b><small>' + esc(ngayVN(msOf(t.cap))) + ' · ' + (Number(t.n) || 1) + ' tin</small></div>'; }).join('');
+    f.innerHTML = '<button type="button" class="bv5-b pri" data-bv5="htmoi">＋ Gửi câu hỏi mới</button><a class="bv5-b" href="tel:' + esc(hotline()) + '">📞 Gọi ' + esc(hotTxt()) + '</a>';
+  }
+  function veMoiHT(giu){
+    var H = S.ht, b = $('bv5-htb'), f = $('bv5-htf'); if(!b || !f) return;
+    H.tid = ''; htDungNghe();
+    b.innerHTML = (H.loi ? '<div class="bv5-bao x">' + esc(H.loi) + '</div>' : '')
+      + '<p class="bv5-hint" style="margin-top:0">Viết rõ bạn cần gì (vd: <i>"đã chuyển khoản gia hạn mà app chưa mở"</i>). App tự gửi kèm số bản và tình trạng tài khoản — <b>không gửi</b> dữ liệu kinh doanh của bạn.</p>';
+    f.innerHTML = '<textarea id="bv5-noi" rows="4" maxlength="1500" placeholder="Bạn cần hỏi gì?"></textarea>'
+      + '<button type="button" class="bv5-b pri" data-bv5="htgui">📨 Gửi cho chủ phần mềm</button>'
+      + (H.ds.length ? '<button type="button" class="bv5-b" data-bv5="htds">← Các tin đã gửi</button>' : '')
+      + '<a class="bv5-b" href="tel:' + esc(hotline()) + '">📞 Gọi ' + esc(hotTxt()) + '</a>';
+    var ta = $('bv5-noi'); if(ta && giu) ta.value = giu;
+  }
+  function moCuoc(tid){
+    var H = S.ht, b = $('bv5-htb'), f = $('bv5-htf'); if(!b || !f) return;
+    htDungNghe();
+    H.tid = tid; H.tin = []; H.loi = '';
+    b.innerHTML = '<p class="bv5-mo">Đang tải…</p>';
+    f.innerHTML = '<textarea id="bv5-noi" rows="3" maxlength="1500" placeholder="Nhắn thêm cho chủ phần mềm…"></textarea>'
+      + '<button type="button" class="bv5-b pri" data-bv5="htgui">📨 Gửi</button><button type="button" class="bv5-b" data-bv5="htds">← Các tin đã gửi</button>';
+    napFs().then(function(fs){
+      if(H.tid !== tid) return;
+      H.huy = fs.onSnapshot(fs.query(fs.collection(S.o.db, 'hotro', tid, 'tin'), fs.orderBy('at', 'asc'), fs.limit(200)), function(s){
+        H.tin = []; s.forEach(function(x){ var o = x.data() || {}; o.id = x.id; H.tin.push(o); });
+        if(H.tid === tid) veCuoc();
+      }, function(e){ H.loi = moTaLoiHT(e); if(H.tid === tid) veCuoc(); });
+      var t = H.ds.filter(function(x){ return x.id === tid; })[0];
+      if(t && t.moiQT) fs.updateDoc(fs.doc(S.o.db, 'hotro', tid), { moiQT:false }).then(function(){ t.moiQT = false; }).catch(function(){});
+    }).catch(function(e){ H.loi = moTaLoiHT(e); veCuoc(); });
+    daXemTraLoi(); xoaThanh('ht');
+  }
+  function veCuoc(){
+    var H = S.ht, b = $('bv5-htb'); if(!b) return;
+    var t = H.ds.filter(function(x){ return x.id === H.tid; })[0];
+    var h = (H.loi ? '<div class="bv5-bao x">' + esc(H.loi) + '</div>' : '') + (H.bao ? '<div class="bv5-bao ok">' + esc(H.bao) + '</div>' : '');
+    if(t && t.tt === 'xong') h += '<div class="bv5-bao ok">✅ Chủ phần mềm đã đánh dấu xong. Còn vướng thì nhắn thêm bên dưới.</div>';
+    h += H.tin.map(function(m){ var q = m.tu === 'qt';
+      return '<div class="bv5-bb ' + (q ? 'bv5-bq' : 'bv5-bk') + '">' + (q ? '<b>🧑‍💼 Chủ phần mềm</b>\n' : '') + esc(m.noi || '') + '<small>' + esc(ngayVN(msOf(m.at) || Date.now())) + '</small></div>'; }).join('')
+      || '<p class="bv5-mo">Chưa có tin nhắn.</p>';
+    b.innerHTML = h; b.scrollTop = b.scrollHeight;
+  }
+  function guiHT(btn){
+    var H = S.ht; if(H.dang || !S.o || !S.uid) return;
+    var u = S.o.auth.currentUser; if(!u || u.uid !== S.uid) return;
+    var ta = $('bv5-noi'), noi = String((ta && ta.value) || '').trim();
+    if(!noi){ if(ta) ta.focus(); return; }
+    noi = noi.slice(0, 1500);
+    var tid = H.tid, tieuDe = ('[' + ten() + '] ' + noi.replace(/\s+/g, ' ')).slice(0, 120), build = String((S.o && S.o.build) || BAN).slice(0, 60);
+    H.dang = true; H.loi = ''; H.bao = ''; if(btn){ btn.disabled = true; btn.textContent = 'Đang gửi…'; }
+    napFs().then(function(f){
+      var bt = f.writeBatch(S.o.db), tin = { tu:'k', noi:noi, at:f.serverTimestamp(), nguoi:u.uid, build:build, hd:hopDen() }, id = tid;
+      if(!tid){
+        var tRef = f.doc(f.collection(S.o.db, 'hotro')); id = tRef.id;
+        bt.set(tRef, { uid:u.uid, tu:u.uid, email:String(u.email || '').slice(0, 120), ten:String(u.email || '').split('@')[0].slice(0, 80),
+          tieuDe:tieuDe, tt:'mo', moiKhach:true, moiQT:false, cap:f.serverTimestamp(), tao:f.serverTimestamp(), n:1, build:build });
+        bt.set(f.doc(f.collection(S.o.db, 'hotro', id, 'tin')), tin);
+      } else {
+        bt.set(f.doc(f.collection(S.o.db, 'hotro', tid, 'tin')), tin);
+        bt.update(f.doc(S.o.db, 'hotro', tid), { moiKhach:true, moiQT:false, tt:'mo', cap:f.serverTimestamp(), n:f.increment(1) });
+      }
+      return bt.commit().then(function(){ return id; });
+    }).then(function(id){
+      H.dang = false; if(ta) ta.value = '';
+      if(!tid){
+        H.ds.unshift({ id:id, tieuDe:tieuDe, tt:'mo', moiQT:false, cap:Date.now(), n:1 });
+        H.bao = '✅ Đã gửi — chủ phần mềm trả lời ở ngay đây, app sẽ báo khi có trả lời.';
+        moCuoc(id);
+      } else { var t = H.ds.filter(function(x){ return x.id === tid; })[0]; if(t){ t.tt = 'mo'; t.moiQT = false; } if(btn){ btn.disabled = false; btn.textContent = '📨 Gửi'; } }
+    }, function(e){
+      H.dang = false; H.loi = moTaLoiHT(e);
+      if(btn){ btn.disabled = false; btn.textContent = tid ? '📨 Gửi' : '📨 Gửi cho chủ phần mềm'; }
+      if(!tid) veMoiHT(noi); else veCuoc();
+    });
+  }
+
+  /* ─────────── BẤM NÚT trong thanh / hộp thoại của BV5 ─────────── */
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest ? e.target.closest('[data-bv5]') : null; if(!b) return;
+    var a = b.getAttribute('data-bv5');
+    if(a === 'dongmask') return dongMask();
+    if(a === 'daxemtin'){ var v = LS(kXem(), {}) || {}; v.msg = b.getAttribute('data-id'); LSet(kXem(), v); return dongMask(); }
+    if(a === 'hotro') return moHopThu();
+    if(a === 'giahan'){ dongMask(true); goi('moGiaHan'); return; }
+    if(a === 'mocuoc') return moCuoc(b.getAttribute('data-id'));
+    if(a === 'htmoi') return veMoiHT();
+    if(a === 'htds') return veDsHT();
+    if(a === 'htgui') return guiHT(b);
+  }, false);
+
+  window.BV5 = { ban:BAN, batDau:batDau, dung:dung, daMo:daMo, daKhoa:daKhoa, moHopThu:moHopThu,
+    kmTu:kmTu, ngayThuTu:ngayThuTu, giaRieng:giaRieng, nhanBill:nhanBill, hotline:hotline, hotTxt:hotTxt,
+    chanThu1May:chanThu1May, baoThu1May:baoThu1May, ghiMay:ghiMay, ghiDon:ghiDon, coTraLoi:coTraLoi,
+    _S:S, _xuLyLic:xuLyLic, _xuLyTuXa:xuLyTuXa };
+})();
+</script>
+<!-- ═══ HẾT [BV5] ═══ -->
 </body>
 </html>
