@@ -2559,7 +2559,7 @@ window.ovPrintBrowser=ovPrintBrowser;
 /* ⚙️ CẤU HÌNH BÁN HÀNG — chủ phần mềm chỉnh tại đây */
 const ADMIN_EMAIL = 'cuahangminhtri1@gmail.com';   // email admin (chủ phần mềm)
 let   TRIAL_DAYS  = 14;                            // số ngày dùng thử miễn phí — [BV5] = billing/info.ngayThu do app Quản Trị đặt (trống ⇒ 14)
-const APP_VER = "2026-11-26-TS27";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
+const APP_VER = "2026-11-27-TS28";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
 const RENEW_PRICE = 50000;                         // giá mặc định 1 tháng (đồng) — admin đổi được
 let   BILLING     = null;                           // nạp từ billing/info nếu admin đã cấu hình
 
@@ -3404,7 +3404,7 @@ window.FB = { app:fbApp, auth, db,
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const APP_ID = "tro", APP_VERSION = "2026-11-26-TS27";
+const APP_ID = "tro", APP_VERSION = "2026-11-27-TS28";
 const FB = { apiKey:"AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k", authDomain:"so-no-cc57a.firebaseapp.com",
   projectId:"so-no-cc57a", storageBucket:"so-no-cc57a.firebasestorage.app",
   messagingSenderId:"571694791559", appId:"1:571694791559:web:8e409728a520e2d370b122" };
@@ -4294,7 +4294,7 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, serv
 (function(){
   'use strict';
   if(window.BV5) return;
-  var BAN = '2026-11-26-BV5', HOT_GOC = '0977823979', N = 86400000, KEY_DEV = 'rmt_dev_v1';
+  var BAN = '2026-11-27-BV5', HOT_GOC = '0977823979', N = 86400000, KEY_DEV = 'rmt_dev_v1';
   var S = { o:null, admin:false, uid:'', email:'', fs:null, fsP:null, acc:null, accCo:false, huyAcc:null, huyLic:null,
             lic:undefined, mo:undefined, khoaLy:'', cfg:null, cfgP:null, dx:false, henMo:0, donCuoi:'', bill:null, obs:null, hotDang:'',
             ht:{ ds:[], tid:'', tin:[], huy:null, loi:'', bao:'', dang:false } };
@@ -4476,6 +4476,26 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, serv
       var i = ds.indexOf(uid); if(i >= 0) ds.splice(i, 1); ds.push(uid); if(ds.length > 12) ds = ds.slice(ds.length - 12);
       o.uids = ds; localStorage.setItem(KEY_DEV, JSON.stringify(o)); }catch(e){}
   }
+  /* ─────────── MÁY KHÁCH BÁO VỀ (Rules Z12 · may_app/{uid}__{app}) — y như Sổ Nợ báo users/{uid}/meta/app ───────────
+     Quản Trị biết khách chạy bản nào, lần cuối mở app, cài lên màn hình chưa, máy nào mở nhiều tài khoản. 6 giờ / lần mỗi máy
+     (đổi bản / đổi tài khoản thì báo ngay). Máy chủ chưa Publish Z12 / tắt nhận báo / mất mạng ⇒ thôi, không làm phiền khách. */
+  var NHIP_BAO = 6 * 3600000;
+  function daCai(){ try{ return !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true); }catch(e){ return false; } }
+  function baoMay(){
+    try{
+      if(!S.o || S.admin || !S.uid || !S.fs || S.mo === undefined) return;
+      var uid = S.uid, a = app(), b = String(S.o.build || '').slice(0, 60); if(!b) return;
+      var k = 'bv5_bao_' + a, cu = LS(k, {}) || {}, dev = maMay();
+      if(cu.u === uid && cu.b === b && cu.d === dev && (Date.now() - Number(cu.t || 0)) < NHIP_BAO) return;
+      if(S.baoDang) return; S.baoDang = true;
+      var dv = {}; try{ dv = JSON.parse(localStorage.getItem(KEY_DEV) || '{}') || {}; }catch(e){}
+      var khac = (Array.isArray(dv.uids) ? dv.uids : []).filter(function(x){ return typeof x === 'string' && x && x !== uid && x.length <= 128; }).slice(-11);
+      var F = S.fs;
+      F.setDoc(F.doc(S.o.db, 'may_app', uid + '__' + a), { uid:uid, app:a, build:b, at:F.serverTimestamp(), atMs:Date.now(),
+        ua:String(navigator.userAgent || '').slice(0, 180), pwa:daCai(), dev:String(dev || '').slice(0, 40), devUids:khac })
+        .then(function(){ S.baoDang = false; if(S.uid === uid) LSet(k, { u:uid, b:b, d:dev, t:Date.now() }); }, function(){ S.baoDang = false; });
+    }catch(e){ S.baoDang = false; }
+  }
   /* true ⇒ KHÔNG mở dùng thử (máy đã có tài khoản khác, công tắc thu1May đang bật — mặc định bật) */
   function chanThu1May(uid){
     if(S.admin) return Promise.resolve(false);
@@ -4536,6 +4556,7 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, serv
           if(S.uid !== my || s.metadata.fromCache || s.metadata.hasPendingWrites) return;
           xuLyLic(s.exists() ? (s.data() || {}) : null);
         }, function(){});
+        baoMay();
       }).catch(function(){});
       napCfg().catch(function(){});
       if(S.bill) hotlineSoat(); else napBill().catch(function(){});
@@ -4594,11 +4615,11 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, serv
       S.mo = true; S.khoaLy = '';
       var k = 'bv5_vuamo_' + app(), v = null; try{ v = sessionStorage.getItem(k); sessionStorage.removeItem(k); }catch(e){}
       if(v){ var h = Number(v); toast('✅ ' + ten() + ' đã mở' + (h > 1 ? ' — hạn tới ' + ngayVN(h) : '') + '. Cảm ơn bạn!', 5000); }
-      soatLic();
+      soatLic(); baoMay();
     }catch(e){}
   }
   function daKhoa(acc){
-    try{ if(!S.o || S.admin) return; S.mo = false; S.khoaLy = (acc && acc.reason) || 'x'; soatLic(); }catch(e){}
+    try{ if(!S.o || S.admin) return; S.mo = false; S.khoaLy = (acc && acc.reason) || 'x'; soatLic(); baoMay(); }catch(e){}
   }
 
   /* ─────────── KÊNH TỪ XA (accounts/{uid}.remote — Quản Trị ghi, khách chỉ đọc) ─────────── */
@@ -4797,6 +4818,8 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, serv
     if(a === 'htds') return veDsHT();
     if(a === 'htgui') return guiHT(b);
   }, false);
+  /* App cài ra màn hình hay mở sẵn nhiều ngày — mỗi lần khách quay lại app thì báo về (vẫn 6 giờ / lần) ⇒ "mở lần cuối" luôn đúng */
+  document.addEventListener('visibilitychange', function(){ try{ if(document.visibilityState === 'visible') baoMay(); }catch(e){} }, false);
 
   window.BV5 = { ban:BAN, batDau:batDau, dung:dung, daMo:daMo, daKhoa:daKhoa, moHopThu:moHopThu,
     kmTu:kmTu, ngayThuTu:ngayThuTu, giaRieng:giaRieng, nhanBill:nhanBill, hotline:hotline, hotTxt:hotTxt,
