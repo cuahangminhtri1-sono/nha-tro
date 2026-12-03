@@ -2559,7 +2559,7 @@ window.ovPrintBrowser=ovPrintBrowser;
 /* ⚙️ CẤU HÌNH BÁN HÀNG — chủ phần mềm chỉnh tại đây */
 const ADMIN_EMAIL = 'cuahangminhtri1@gmail.com';   // email admin (chủ phần mềm)
 let   TRIAL_DAYS  = 14;                            // số ngày dùng thử miễn phí — [BV5] = billing/info.ngayThu do app Quản Trị đặt (trống ⇒ 14)
-const APP_VER = "2026-12-03-TS29";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
+const APP_VER = "2026-12-03-TS30";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
 const RENEW_PRICE = 50000;                         // giá mặc định 1 tháng (đồng) — admin đổi được
 let   BILLING     = null;                           // nạp từ billing/info nếu admin đã cấu hình
 
@@ -3404,7 +3404,7 @@ window.FB = { app:fbApp, auth, db,
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const APP_ID = "tro", APP_VERSION = "2026-12-03-TS29";
+const APP_ID = "tro", APP_VERSION = "2026-12-03-TS30";
 const FB = { apiKey:"AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k", authDomain:"so-no-cc57a.firebaseapp.com",
   projectId:"so-no-cc57a", storageBucket:"so-no-cc57a.firebasestorage.app",
   messagingSenderId:"571694791559", appId:"1:571694791559:web:8e409728a520e2d370b122" };
@@ -4844,10 +4844,10 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-03-TS29", ver:"GTT1" };
+const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-03-TS30", ver:"GTT2" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
-const PROJ = "so-no-cc57a", BAM_CHU = "1w7wfcdfzaq";   /* mã băm email chủ phần mềm (không ghi tài khoản chủ) */
+const PROJ = "so-no-cc57a";
 /* trang dành cho KHÁCH CỦA SHOP / tài xế (xem nợ, hoá đơn, link chuyến) ⇒ không ghi gì */
 try { const q = new URLSearchParams(location.search); if (q.get("view") || q.get("ct") || q.get("vt")) { API.boQua = "trang khách"; return; } } catch (e) {}
 
@@ -4857,14 +4857,6 @@ const NHAN = 'button,a,[onclick],[data-act],[role="button"],select,input,textare
 const p2 = n => (n < 10 ? "0" : "") + n;
 const gio = d => p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
 const cat = (s, n) => String(s == null ? "" : s).slice(0, n);
-function cyrb53(str){
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-}
-const laChu = e => { try { return cyrb53(String(e || "").trim().toLowerCase()) === BAM_CHU; } catch (x) { return false; } };
 function maNgau(n){ const a = "abcdefghijklmnopqrstuvwxyz0123456789"; let s = ""; try { const r = new Uint8Array(n); crypto.getRandomValues(r); for (let i = 0; i < n; i++) s += a[r[i] % 36]; } catch (e) { for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * 36)]; } return s; }
 const PHIEN = maNgau(10);
 function vungChe(el){   /* phần tử NGOÀI CÙNG thuộc vùng che chứa el (hoặc chính el) */
@@ -5011,7 +5003,7 @@ function guiBu(){
 /* ═════════════════════ TẦNG 3 — GHI MÀN HÌNH (chỉ khi Quản Trị bật) ═════════════════════ */
 const SVG_NS = "http://www.w3.org/2000/svg";
 const GH = {
-  dang: false, che: false, live: false, docA: null, docB: null, huy: [], henDen: 0,
+  dang: false, che: false, live: false, docA: null, docB: null, coA: false, coB: false, huy: [], henDen: 0,
   ma: "", t0: 0, n: 0, sz: 0, evs: [], evLen: 0, henGui: 0, chuoi: Promise.resolve(), treo: 0, loi: 0, tuChoi: false, choLai: false,
   q: [], henXL: 0, nid: 1, ID: new WeakMap(), giaTri: new WeakMap(), quetHen: 0, cuon: new Map(), cuonHen: new Map(),
   henTong: 0, henQuet: 0, henDo: 0, demNode: 0, quaTai: 0, tgXL: 0, cuonDau: null, canToan: false, mo: null, nghe: []
@@ -5288,6 +5280,7 @@ function dungGhi(lyDo){
 function denMs(v){ try { if (!v) return 0; if (typeof v.toMillis === "function") return v.toMillis(); if (typeof v === "number") return v; if (v.seconds) return v.seconds * 1000; } catch (e) {} return 0; }
 function xetGhi(){
   try {
+    if (!GH.coA || !GH.coB) return;   /* chờ đọc đủ CẢ HAI lệnh (riêng của shop + "tất cả") rồi mới quyết — lệnh "tất cả" về trước thì shop đang bị loại không thoáng bắt đầu ghi */
     const A = GH.docA || {}, B = GH.docB || {}, now = Date.now();
     const conA = A.bat === true && (!A.den || denMs(A.den) > now), conB = B.bat === true && (!B.den || denMs(B.den) > now) && A.tru !== true;
     const muon = !!(conA || conB) && !NK.bo && !!NK.uid;
@@ -5306,10 +5299,10 @@ function ngheLenh(){
   boLenh();
   if (!NK.uid || !NK.db) return;
   const loi = () => {};
-  try { GH.huy.push(onSnapshot(doc(NK.db, "qt_ghi", NK.uid), s => { GH.docA = s.exists() ? s.data() : null; xetGhi(); }, loi)); } catch (e) {}
-  try { GH.huy.push(onSnapshot(doc(NK.db, "qt_ghi", "_tatca"), s => { GH.docB = s.exists() ? s.data() : null; xetGhi(); }, loi)); } catch (e) {}
+  try { GH.huy.push(onSnapshot(doc(NK.db, "qt_ghi", NK.uid), s => { GH.docA = s.exists() ? s.data() : null; GH.coA = true; xetGhi(); }, loi)); } catch (e) {}
+  try { GH.huy.push(onSnapshot(doc(NK.db, "qt_ghi", "_tatca"), s => { GH.docB = s.exists() ? s.data() : null; GH.coB = true; xetGhi(); }, loi)); } catch (e) {}
 }
-function boLenh(){ GH.huy.splice(0).forEach(f => { try { f(); } catch (e) {} }); GH.docA = GH.docB = null; if (GH.henDen) { clearTimeout(GH.henDen); GH.henDen = 0; } }
+function boLenh(){ GH.huy.splice(0).forEach(f => { try { f(); } catch (e) {} }); GH.docA = GH.docB = null; GH.coA = GH.coB = false; if (GH.henDen) { clearTimeout(GH.henDen); GH.henDen = 0; } }
 
 /* ═════════════════════ NGHE THAO TÁC (tầng 1) ═════════════════════ */
 try {
@@ -5386,7 +5379,7 @@ async function shopSono(u){
         dungGhi("đăng xuất"); boLenh();
         NK.uid = null; NK.tu = null; daThayKhong = true; NK.bo = false; return;
       }
-      if (u.isAnonymous || !u.email || laChu(u.email)) {
+      if (u.isAnonymous || !u.email) {   /* tài khoản chủ phần mềm cũng ghi như mọi shop (tự thử được ngay trên app của mình) */
         NK.bo = true; NK.cho.length = 0; dungGhi("không ghi tài khoản này"); boLenh(); try { localStorage.removeItem(NK_K); } catch (e) {} return;
       }
       NK.bo = false;
