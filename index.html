@@ -2559,7 +2559,7 @@ window.ovPrintBrowser=ovPrintBrowser;
 /* ⚙️ CẤU HÌNH BÁN HÀNG — chủ phần mềm chỉnh tại đây */
 const ADMIN_EMAIL = 'cuahangminhtri1@gmail.com';   // email admin (chủ phần mềm)
 let   TRIAL_DAYS  = 14;                            // số ngày dùng thử miễn phí — [BV5] = billing/info.ngayThu do app Quản Trị đặt (trống ⇒ 14)
-const APP_VER = "2026-11-27-TS28";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
+const APP_VER = "2026-12-03-TS29";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
 const RENEW_PRICE = 50000;                         // giá mặc định 1 tháng (đồng) — admin đổi được
 let   BILLING     = null;                           // nạp từ billing/info nếu admin đã cấu hình
 
@@ -3404,7 +3404,7 @@ window.FB = { app:fbApp, auth, db,
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const APP_ID = "tro", APP_VERSION = "2026-11-27-TS28";
+const APP_ID = "tro", APP_VERSION = "2026-12-03-TS29";
 const FB = { apiKey:"AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k", authDomain:"so-no-cc57a.firebaseapp.com",
   projectId:"so-no-cc57a", storageBucket:"so-no-cc57a.firebasestorage.app",
   messagingSenderId:"571694791559", appId:"1:571694791559:web:8e409728a520e2d370b122" };
@@ -4828,5 +4828,583 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, serv
 })();
 </script>
 <!-- ═══ HẾT [BV5] ═══ -->
+<!-- ═══════════════ [GTT] 📝 NHẬT KÝ DÙNG APP + 🎬 GHI MÀN HÌNH KHI APP QUẢN TRỊ BẬT · app=tro ═══════════════
+     Khối thêm riêng (bản GTT1, 2026-12-03) — không sửa dòng code nào của app; hỏng gì trong khối này app vẫn chạy y nguyên.
+     • TẦNG 1 · NHẬT KÝ DÙNG APP (luôn chạy với tài khoản khách đăng nhập email): ghi THAO TÁC dạng chữ — mở app, bấm nút nào
+       (chữ trên nút ≤ 28 ký tự, mã nút, tên hàm), đổi ô chọn, nhập vào ô nào (KHÔNG ghi chữ khách gõ), ẩn / mở lại app, mất mạng,
+       nút Trở về, in, lỗi… ⇒ gom gửi kho nk/ (5 phút / 60 dòng / lúc ẩn app một lần). Phím PIN chỉ ghi "phím PIN", không ghi số.
+     • TẦNG 3 · GHI MÀN HÌNH: CHỈ chạy khi chủ phần mềm bật trong app Quản Trị (qt_ghi/{mã shop} hoặc qt_ghi/_tatca, luôn có giờ
+       tự tắt) ⇒ ghi cây giao diện + thay đổi + chạm / cuộn / ô nhập, nén gzip ⇒ kho ghi_phien/ + ghi/ ⇒ Quản Trị phát lại như video.
+       Mật khẩu luôn che •••, vùng phím PIN che kín; chế độ "che dữ liệu khách" che luôn chữ + ô nhập (chỉ để lại chữ trên nút).
+     • Không chạy ở trang khách (?view= · ?ct= · ?vt=), tài khoản ẩn danh, tài khoản chủ phần mềm. Máy chủ chưa nhận (Rules Z14 /
+       công tắc tắt) ⇒ im lặng thôi gửi tới lần mở sau. Ranh giới khối: từ dòng này tới "HẾT [GTT]". ═══════════════ -->
+<script type="module" id="gtt-js">
+import { getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+(function(){
+"use strict";
+const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-03-TS29", ver:"GTT1" };
+if (window.__GTT__) return;
+const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
+const PROJ = "so-no-cc57a", BAM_CHU = "1w7wfcdfzaq";   /* mã băm email chủ phần mềm (không ghi tài khoản chủ) */
+/* trang dành cho KHÁCH CỦA SHOP / tài xế (xem nợ, hoá đơn, link chuyến) ⇒ không ghi gì */
+try { const q = new URLSearchParams(location.search); if (q.get("view") || q.get("ct") || q.get("vt")) { API.boQua = "trang khách"; return; } } catch (e) {}
+
+/* ───────── tiện ích chung ───────── */
+const CHE = '#sk-gate-dots,#sk-gate-pin .sk-pinpad,#pinScreen #pindots,#pinScreen #keys,#pinScreen .pin-pad,#pinScreen .pin-dots,[data-ghi-che]';   /* vùng phím PIN: không ghi số, che kín khi ghi màn hình */
+const NHAN = 'button,a,[onclick],[data-act],[role="button"],select,input,textarea,label,summary,.tab-btn';
+const p2 = n => (n < 10 ? "0" : "") + n;
+const gio = d => p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
+const cat = (s, n) => String(s == null ? "" : s).slice(0, n);
+function cyrb53(str){
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+const laChu = e => { try { return cyrb53(String(e || "").trim().toLowerCase()) === BAM_CHU; } catch (x) { return false; } };
+function maNgau(n){ const a = "abcdefghijklmnopqrstuvwxyz0123456789"; let s = ""; try { const r = new Uint8Array(n); crypto.getRandomValues(r); for (let i = 0; i < n; i++) s += a[r[i] % 36]; } catch (e) { for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * 36)]; } return s; }
+const PHIEN = maNgau(10);
+function vungChe(el){   /* phần tử NGOÀI CÙNG thuộc vùng che chứa el (hoặc chính el) */
+  let v = null;
+  try { for (let p = el; p && p.nodeType === 1; p = p.parentElement) if (p.matches(CHE)) v = p; } catch (e) {}
+  return v;
+}
+function trongChe(el){ try { return !!(el && el.closest && el.closest(CHE)); } catch (e) { return false; } }
+function banApp(){
+  if (API._ban) return API._ban;
+  let b = "";
+  try { const re = new RegExp("\\bAPP_" + "(?:BUILD|VER)\\s*=\\s*[\"'`]([^\"'`\\r\\n]{1,80})[\"'`]"), ss = document.getElementsByTagName("script");
+    for (let i = 0; i < ss.length; i++) { if (ss[i].id === "gtt-js") continue; const m = re.exec(ss[i].textContent || ""); if (m) { b = m[1]; break; } } } catch (e) {}
+  return (API._ban = cat(b || GT.buildMac, 60));
+}
+function maMay(){ try { const o = JSON.parse(localStorage.getItem("rmt_dev_v1") || "null"); return o && o.id ? cat(o.id, 40) : ""; } catch (e) { return ""; } }
+function mayGon(){
+  const u = String(navigator.userAgent || ""); let os = "máy khác", br = "trình duyệt khác", m;
+  if ((m = /Android\s([\d.]+)/.exec(u))) os = "Android " + m[1].split(".")[0];
+  else if (/iPhone|iPad|iPod/.test(u)) { m = /OS (\d+)[_.](\d+)/.exec(u); os = (/iPad/.test(u) ? "iPad" : "iPhone") + (m ? " iOS " + m[1] + "." + m[2] : ""); }
+  else if (/Windows/.test(u)) os = "Windows"; else if (/Mac OS X/.test(u)) os = "Mac"; else if (/Linux/.test(u)) os = "Linux";
+  if (/Zalo/i.test(u)) br = "trong Zalo"; else if (/FBAN|FBAV|FB_IAB|FB4A|Messenger/.test(u)) br = "trong Facebook";
+  else if (/Instagram|TikTok|musical_ly|Line\//.test(u)) br = "trong app mạng xã hội";
+  else if ((m = /EdgA?\/(\d+)/.exec(u))) br = "Edge " + m[1]; else if ((m = /SamsungBrowser\/(\d+)/.exec(u))) br = "Samsung " + m[1];
+  else if ((m = /CriOS\/(\d+)/.exec(u))) br = "Chrome " + m[1]; else if ((m = /Chrome\/(\d+)/.exec(u))) br = (/; wv\)/.test(u) ? "WebView " : "Chrome ") + m[1];
+  else if (/Safari/.test(u)) br = "Safari";
+  let cai = false; try { cai = !!((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true); } catch (e) {}
+  let wh = ""; try { wh = (innerWidth | 0) + "×" + (innerHeight | 0); } catch (e) {}
+  return os + " · " + br + " · " + (cai ? "đã cài app" : "chưa cài") + (wh ? " · " + wh : "");
+}
+/* nhãn nút y hộp đen SN28: thẻ#id [hàm onclick] {data-act} “chữ trên nút ≤ 28” — ô nhập chỉ ghi LOẠI ô, không ghi chữ khách gõ */
+function nhan(t){
+  try {
+    if (t && !t.closest) t = t.parentElement;
+    if (!t || !t.closest) return "";
+    const b = t.closest(NHAN); if (!b) return "";
+    if (trongChe(b)) return "phím PIN";
+    const tag = b.tagName.toLowerCase(); let s = tag;
+    if (b.id) s += "#" + cat(b.id, 40);
+    const oc = b.getAttribute("onclick");
+    if (oc) { const m = /^\s*(?:return\s+)?([\w$.]+)\s*\(/.exec(oc); s += " [" + (m ? m[1] : oc.replace(/\s+/g, " ").slice(0, 30)) + "]"; }
+    const da = b.getAttribute("data-act"); if (da) s += " {" + cat(da, 30) + "}";
+    if (tag === "input" || tag === "select" || tag === "textarea") {
+      const ty = String(b.type || tag).toLowerCase();
+      s += " (" + (ty === "password" ? "mật khẩu" : ty) + (b.name ? " " + cat(b.name, 20) : "") + ")";
+      const ph = b.getAttribute("placeholder") || b.getAttribute("aria-label"); if (ph && ty !== "password") s += " “" + cat(String(ph).replace(/\s+/g, " ").trim(), 24) + "”";
+    } else if (tag === "button" || tag === "a" || tag === "summary" || b.classList.contains("tab-btn")) {
+      let x = String(b.textContent || "").replace(/\s+/g, " ").trim();
+      if (!x) x = String(b.getAttribute("aria-label") || b.getAttribute("title") || "").replace(/\s+/g, " ").trim();
+      if (x) s += " “" + x.slice(0, 28) + (x.length > 28 ? "…" : "") + "”";
+    }
+    return s;
+  } catch (e) { return ""; }
+}
+const RE_NGOAI = /zalojsv2|zalojavascriptinterface|zalojs|jsbridge|fbquacamera|fb_?native|fb_?iab|reactnativewebview|webkit\.messagehandlers|__gcrweb|instantsearchsdkjsbridge|resizeobserver loop|failed to (?:register|update|install) a serviceworker/i;
+
+/* ═════════════════════ TẦNG 1 — NHẬT KÝ DÙNG APP (kho nk/) ═════════════════════ */
+const NK = { cho: [], n: 0, uid: null, tu: null, db: null, nv: false, dung: false, bo: false, tong: 0, giay: 0, demGiay: 0, hen: 0, luuHen: 0, dangNguoi: null };
+const NK_K = "gtt_nk_" + GT.app, NK_MAX = 3000;
+function ghi(s){
+  try {
+    if (NK.bo || NK.tong >= NK_MAX) return;
+    const t = Date.now(), g = Math.floor(t / 1000);
+    if (g !== NK.giay) { NK.giay = g; NK.demGiay = 0; }
+    if (++NK.demGiay > 20) return;   /* chống bơm: ≤ 20 dòng / giây */
+    const line = gio(new Date(t)) + " " + String(s).replace(/\s+/g, " ").slice(0, 150);
+    NK.cho.push({ t, s: line }); NK.tong++;
+    if (NK.tong === NK_MAX) NK.cho.push({ t, s: gio(new Date(t)) + " … quá " + NK_MAX + " dòng — ngưng ghi nhật ký phiên này" });
+    if (NK.cho.length > 600) NK.cho.splice(0, NK.cho.length - 600);
+    try { if (GH.dang) su({ k: "l", s: line }); } catch (e) {}
+    henLuu(); henGui();
+  } catch (e) {}
+}
+API.ghi = s => ghi(cat(s, 150));
+function henGui(){
+  if (!NK.uid || NK.dung) return;
+  if (NK.cho.length >= 60) return guiNK("du");
+  if (!NK.hen) NK.hen = setTimeout(() => { NK.hen = 0; guiNK("gio"); }, 5 * 60 * 1000);
+}
+function guiNK(lyDo){
+  try {
+    if (NK.hen) { clearTimeout(NK.hen); NK.hen = 0; }
+    if (!NK.uid || !NK.db || NK.dung || !NK.cho.length) return;
+    while (NK.cho.length) {
+      let i = 0, len = 0; while (i < NK.cho.length && i < 300 && len + NK.cho[i].s.length < 50000) { len += NK.cho[i].s.length + 1; i++; }
+      if (!i) i = 1;
+      const L = NK.cho.splice(0, i), t0 = L[0].t, t1 = L[L.length - 1].t, n = NK.n++;
+      dayNK({ id: NK.uid + "__" + t0 + "__" + GT.app + "__" + PHIEN + "__" + n,
+              d: { uid: NK.uid, tu: NK.tu, app: GT.app, phien: PHIEN, n, t0, t1, s: L.map(x => x.s).join("\n"), build: banApp(), dev: maMay() } }, false);
+    }
+    luuNgay();
+  } catch (e) {}
+}
+const NK_TREO = [];   /* đã gửi, chờ máy chủ nhận — giữ trong máy để lần mở sau gửi bù nếu app bị tắt ngang */
+/* phần lần mở TRƯỚC chưa gửi được (đọc NGAY lúc mở app, trước khi bản lưu mới ghi đè) — giữ tới lúc gửi bù xong */
+let BU_CU = [];
+try {
+  const o = JSON.parse(localStorage.getItem(NK_K) || "null");
+  if (o && o.v === 1) {
+    (o.p || []).forEach(b => { if (b && b.d && typeof b.id === "string" && b.d.phien !== PHIEN) BU_CU.push(b); });
+    if (o.l && o.l.lines && o.l.lines.length && o.l.phien !== PHIEN && /^[a-z0-9]{6,24}$/.test(o.l.phien || "")) {
+      const L = o.l.lines; let n = o.l.n | 0;
+      for (let i = 0; i < L.length; i += 300) {
+        const part = L.slice(i, i + 300), t0 = part[0].t, t1 = part[part.length - 1].t;
+        BU_CU.push({ id: o.l.uid + "__" + t0 + "__" + GT.app + "__" + o.l.phien + "__" + n,
+                     d: { uid: o.l.uid, tu: o.l.tu, app: GT.app, phien: o.l.phien, n, t0, t1, s: part.map(x => x.s).join("\n").slice(0, 60000), build: cat(o.l.build || GT.buildMac, 60), dev: maMay() } });
+        n++;
+      }
+    }
+    BU_CU = BU_CU.slice(-20);
+  }
+} catch (e) { BU_CU = []; }
+function dayNK(b, bu){
+  NK_TREO.push(b);
+  let p; try { p = setDoc(doc(NK.db, "nk", b.id), Object.assign({}, b.d, { at: serverTimestamp() })); } catch (e) { p = Promise.reject(e); }
+  p.then(() => { const i = NK_TREO.indexOf(b); if (i >= 0) NK_TREO.splice(i, 1); henLuu(); })
+   .catch(e => {
+     const i = NK_TREO.indexOf(b); if (i >= 0) NK_TREO.splice(i, 1);
+     if (!bu && e && e.code === "permission-denied") { NK.dung = true; NK.cho.length = 0; API.dung = "máy chủ chối"; }   /* chưa Publish Rules Z14 / công tắc tắt ⇒ thôi ghi tới lần mở sau */
+     henLuu();
+   });
+}
+function henLuu(){ if (!NK.luuHen) NK.luuHen = setTimeout(luuNgay, 2500); }
+function luuNgay(){
+  try {
+    if (NK.luuHen) { clearTimeout(NK.luuHen); NK.luuHen = 0; }
+    if (NK.bo) { localStorage.removeItem(NK_K); return; }
+    const o = { v: 1, p: BU_CU.concat(NK_TREO).slice(-20), l: NK.uid && !NK.dung ? { uid: NK.uid, tu: NK.tu, phien: PHIEN, n: NK.n, build: banApp(), lines: NK.cho.slice(-300) } : null };
+    let s = JSON.stringify(o);
+    while (s.length > 400000 && o.p.length) { o.p.shift(); s = JSON.stringify(o); }
+    if (!o.p.length && !(o.l && o.l.lines.length)) localStorage.removeItem(NK_K); else localStorage.setItem(NK_K, s);
+  } catch (e) {}
+}
+/* lần mở trước bị tắt ngang ⇒ gửi bù (chỉ phần của ĐÚNG tài khoản đang đăng nhập; trùng mã ⇒ máy chủ chối, bỏ qua im lặng) */
+function guiBu(){
+  try {
+    if (!NK.db || !NK.tu || !BU_CU.length) return;
+    const ds = BU_CU.filter(b => b.d.tu === NK.tu); BU_CU = [];
+    ds.forEach(b => dayNK(b, true));
+    luuNgay();
+  } catch (e) {}
+}
+
+/* ═════════════════════ TẦNG 3 — GHI MÀN HÌNH (chỉ khi Quản Trị bật) ═════════════════════ */
+const SVG_NS = "http://www.w3.org/2000/svg";
+const GH = {
+  dang: false, che: false, live: false, docA: null, docB: null, huy: [], henDen: 0,
+  ma: "", t0: 0, n: 0, sz: 0, evs: [], evLen: 0, henGui: 0, chuoi: Promise.resolve(), treo: 0, loi: 0, tuChoi: false, choLai: false,
+  q: [], henXL: 0, nid: 1, ID: new WeakMap(), giaTri: new WeakMap(), quetHen: 0, cuon: new Map(), cuonHen: new Map(),
+  henTong: 0, henQuet: 0, henDo: 0, demNode: 0, quaTai: 0, tgXL: 0, cuonDau: null, canToan: false, mo: null, nghe: []
+};
+const idCua = n => (n && GH.ID.get(n)) || 0;
+function capId(n){ let i = GH.ID.get(n); if (!i) { i = GH.nid++; GH.ID.set(n, i); } return i; }
+function laNhanThe(el){
+  const tg = el.tagName; if (tg === "BUTTON" || tg === "A" || tg === "LABEL" || tg === "SUMMARY") return true;
+  try { const r = el.getAttribute("role"); if (r === "button" || r === "tab") return true; return el.classList.contains("tab-btn"); } catch (e) { return false; }
+}
+function trongNhan(el){ try { return !!(el && el.closest && el.closest('button,a,label,summary,[role="button"],[role="tab"],.tab-btn')); } catch (e) { return false; } }
+let RE_CHU = null; try { RE_CHU = new RegExp("[\\p{L}\\p{N}]", "gu"); } catch (e) { RE_CHU = /[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF]/g; }
+const cheChu = s => String(s).replace(RE_CHU, "•");
+function giaTriO(el){
+  try {
+    const tag = el.tagName, ty = String(el.type || "").toLowerCase();
+    if (tag === "INPUT" && (ty === "hidden" || ty === "file")) return null;
+    let v = el.value; v = v == null ? "" : String(v);
+    const ten = (el.id || "") + " " + (el.name || "") + " " + (el.getAttribute("autocomplete") || "");
+    if (ty === "password" || /\bpin\b|pin[_-]|otp|one-time-code|mat.?khau|password/i.test(ten) || trongChe(el)) return v ? "•".repeat(Math.min(v.length, 24)) : "";
+    if (GH.che && tag !== "SELECT") return v.replace(/\S/g, "•");
+    return v.slice(0, 2000);
+  } catch (e) { return ""; }
+}
+const ANH_NHO = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+function thuocTinh(el, ten, v){
+  if (v == null) return null;
+  const tag = el.tagName, n = String(ten).toLowerCase();
+  if (n.startsWith("on") || n === "autofocus" || n === "autoplay" || n === "nonce") return undefined;
+  if (tag === "SCRIPT") return undefined;
+  if ((tag === "IFRAME" || tag === "AUDIO" || tag === "VIDEO" || tag === "SOURCE" || tag === "EMBED" || tag === "OBJECT") && (n === "src" || n === "srcdoc" || n === "data")) return undefined;
+  if (n === "value" && (tag === "INPUT" || tag === "TEXTAREA")) return giaTriO(el) == null ? undefined : (GH.che || String(el.type || "").toLowerCase() === "password" ? "" : String(v).slice(0, 2000));
+  v = String(v);
+  if ((n === "src" || n === "href" || n === "srcset" || n === "poster") && v.length > 60000) return n === "src" ? ANH_NHO : "";
+  if (v.length > 100000) return v.slice(0, 100000);
+  return v;
+}
+/* chụp 1 nút → mảng gọn: [3,id,chữ] · [8,id] · [1,id,thẻ,{thuộc tính}|0,[con]|0,svg] */
+function chup(n, chu){
+  GH.demNode++;
+  const t = n.nodeType;
+  if (t === 3) {
+    const id = capId(n), p = n.parentNode, pt = p && p.tagName;
+    if (pt === "SCRIPT") return [3, id, ""];
+    let s = n.nodeValue || "";
+    if (pt !== "STYLE" && s.length > 20000) s = s.slice(0, 20000);
+    if (GH.che && pt !== "STYLE" && !chu) s = cheChu(s);
+    return [3, id, s];
+  }
+  if (t === 8) return [8, capId(n)];
+  if (t !== 1) return null;
+  const el = n, id = capId(el), tag = el.tagName.toLowerCase(), svg = el.namespaceURI === SVG_NS ? 1 : 0;
+  let co = false; const at = {};
+  let laChe = false; try { laChe = el.matches(CHE); } catch (e) {}
+  if (laChe) {   /* vùng phím PIN (nút gọi chup không bao giờ nằm TRONG vùng che) ⇒ khung xám đúng cỡ, KHÔNG ghi bên trong */
+    let r = { width: 0, height: 0 }; try { r = el.getBoundingClientRect(); } catch (e) {}
+    if (el.id) at.id = el.id; if (el.getAttribute("class")) at["class"] = el.getAttribute("class");
+    at.style = (el.getAttribute("style") || "") + ";width:" + Math.round(r.width) + "px;height:" + Math.round(r.height) + "px;overflow:hidden";
+    at["data-gtt-che"] = "1";
+    return [1, id, tag === "button" || tag === "input" ? "div" : tag, at, 0, svg];
+  }
+  if (tag !== "script") {
+    const A = el.attributes;
+    for (let i = 0; i < A.length; i++) { const v = thuocTinh(el, A[i].name, A[i].value); if (v !== undefined && v !== null) { at[A[i].name] = v; co = true; } }
+  }
+  if (tag === "input" || tag === "textarea" || tag === "select") {
+    const v = giaTriO(el); if (v != null) { at.__v = v; co = true; GH.giaTri.set(el, v + "|" + !!el.checked); }
+    if (tag === "input" && (el.type === "checkbox" || el.type === "radio")) { at.__c = el.checked ? 1 : 0; co = true; }
+  }
+  if (tag === "canvas" || tag === "video" || tag === "iframe" || tag === "embed" || tag === "object") { at["data-gtt-ve"] = "1"; co = true; }
+  let kids = 0;
+  if (tag !== "script" && el.firstChild) {
+    kids = []; const chu2 = chu || laNhanThe(el);
+    for (let c = el.firstChild; c; c = c.nextSibling) { const x = chup(c, chu2); if (x) kids.push(x); }
+  }
+  if (GH.cuonDau && (el.scrollTop > 0 || el.scrollLeft > 0)) GH.cuonDau.push([id, Math.round(el.scrollLeft), Math.round(el.scrollTop)]);
+  return [1, id, tag, co ? at : 0, kids, svg];
+}
+function chupToan(){
+  GH.cuonDau = []; GH.demNode = 0;
+  let d = null; try { d = chup(document.documentElement, false); } finally { /* giữ cuonDau tới lúc gói */ }
+  const ev = { k: "f", w: innerWidth | 0, h: innerHeight | 0, x: Math.round(scrollX || 0), y: Math.round(scrollY || 0), u: cat(location.href, 500), d, s: GH.cuonDau };
+  GH.cuonDau = null;
+  return ev;
+}
+function coThemTren(x, them){ for (let p = x.parentNode; p && p !== document; p = p.parentNode) if (them.has(p)) return true; return false; }
+function xuLy(){
+  GH.henXL = 0;
+  if (!GH.dang) { GH.q.length = 0; return; }
+  const recs = GH.q.splice(0); if (!recs.length) return;
+  const tA = performance.now();
+  try {
+    const them = new Set(), bo = new Set(), tt = new Map(), chu = new Set(), lai = new Set();
+    for (const r of recs) {
+      if (r.type === "childList") { r.removedNodes.forEach(x => bo.add(x)); r.addedNodes.forEach(x => them.add(x)); }
+      else if (r.type === "attributes") { const el = r.target; if (!el || el.nodeType !== 1) continue; let s = tt.get(el); if (!s) tt.set(el, s = new Set()); s.add(r.attributeName); }
+      else if (r.type === "characterData") chu.add(r.target);
+    }
+    const ev = { k: "m", r: [], a: [], at: [], x: [] };
+    bo.forEach(x => { const i = idCua(x); if (i) ev.r.push(i); });
+    const goc = [];
+    them.forEach(x => {
+      if (!x.isConnected || coThemTren(x, them)) return;
+      const p = x.parentNode; if (!p || p.nodeType !== 1 || p.tagName === "SCRIPT") return;
+      if (trongChe(p)) { const v = vungChe(p); if (v) lai.add(v); return; }
+      goc.push(x);
+    });
+    goc.sort((a, b) => (a.compareDocumentPosition(b) & 4) ? 1 : -1);   /* nút đứng SAU chụp trước ⇒ "nút kế" luôn đã có mã */
+    GH.demNode = 0;
+    for (const x of goc) {
+      const pid = idCua(x.parentNode); if (!pid) { GH.canToan = true; break; }
+      const nx = x.nextSibling, ser = chup(x, trongNhan(x.parentNode));
+      if (ser) ev.a.push([pid, nx ? idCua(nx) : 0, ser]);
+      if (GH.demNode > 15000) { GH.canToan = true; break; }
+    }
+    tt.forEach((names, el) => {
+      if (!el.isConnected || them.has(el) || coThemTren(el, them)) return;
+      if (trongChe(el)) { const v = vungChe(el); if (v === el) lai.add(el); return; }
+      const id = idCua(el); if (!id) return;
+      names.forEach(nm => { const w = thuocTinh(el, nm, el.getAttribute(nm)); if (w === undefined) return; ev.at.push([id, nm, w == null ? null : w]); });
+    });
+    chu.forEach(tn => {
+      if (!tn.isConnected || them.has(tn) || coThemTren(tn, them)) return;
+      const p = tn.parentNode; if (!p || p.tagName === "SCRIPT" || trongChe(p)) return;
+      const id = idCua(tn); if (!id) return;
+      let s = tn.nodeValue || ""; if (p.tagName !== "STYLE" && s.length > 20000) s = s.slice(0, 20000);
+      if (GH.che && p.tagName !== "STYLE" && !trongNhan(p)) s = cheChu(s);
+      ev.x.push([id, s]);
+    });
+    lai.forEach(v => {   /* vùng che đổi ⇒ vẽ lại khung che đúng cỡ mới */
+      if (!v || !v.isConnected || them.has(v) || coThemTren(v, them)) return;
+      const pid = idCua(v.parentNode); if (!pid) return;
+      const i = idCua(v); if (i) ev.r.push(i);
+      const nx = v.nextSibling, ser = chup(v, false); if (ser) ev.a.push([pid, nx ? idCua(nx) : 0, ser]);
+    });
+    if (GH.canToan) { GH.canToan = false; su(chupToan()); }
+    else if (ev.r.length || ev.a.length || ev.at.length || ev.x.length) {
+      if (!ev.r.length) delete ev.r; if (!ev.a.length) delete ev.a; if (!ev.at.length) delete ev.at; if (!ev.x.length) delete ev.x;
+      su(ev);
+    }
+  } catch (e) { GH.loi++; if (GH.loi > 8) dungGhi("lỗi bộ ghi"); else GH.canToan = true; }
+  GH.tgXL += performance.now() - tA;
+}
+function quetO(){
+  GH.quetHen = 0;
+  if (!GH.dang) return;
+  try {
+    const ds = document.querySelectorAll("input,textarea,select");
+    for (let i = 0; i < ds.length && i < 3000; i++) {
+      const el = ds[i], id = idCua(el); if (!id) continue;
+      const v = giaTriO(el); if (v == null) continue;
+      const k = v + "|" + !!el.checked;
+      if (GH.giaTri.get(el) !== k) { GH.giaTri.set(el, k); const e = { k: "v", i: id, v }; if (el.type === "checkbox" || el.type === "radio") e.c = el.checked ? 1 : 0; su(e); }
+    }
+  } catch (e) {}
+}
+function su(ev){
+  try {
+    if (!GH.dang) return;
+    ev.t = Date.now() - GH.t0;
+    const s = JSON.stringify(ev);
+    GH.evs.push(s); GH.evLen += s.length + 1;
+    if (GH.evLen >= 600000) guiGH("du");
+    else if (!GH.henGui) GH.henGui = setTimeout(() => { GH.henGui = 0; guiGH("gio"); }, GH.live ? 10000 : 45000);
+  } catch (e) {}
+}
+async function nen(str){
+  const u8 = new TextEncoder().encode(str);
+  if (typeof CompressionStream === "function") {
+    try {
+      const cs = new CompressionStream("gzip"), w = cs.writable.getWriter(); w.write(u8); w.close();
+      return { ma: "gz", b: new Uint8Array(await new Response(cs.readable).arrayBuffer()) };
+    } catch (e) {}
+  }
+  return { ma: "u8", b: u8 };
+}
+/* gửi: dòng sự kiện (mỗi sự kiện 1 dòng) cắt khúc ≤ 250.000 ký tự ⇒ mỗi khúc 1 doc ghi/{phiên}__{n} (nén gzip) + tăng ghi_phien.n */
+function guiGH(kieu){
+  if (GH.henGui) { clearTimeout(GH.henGui); GH.henGui = 0; }
+  if (!GH.ma || !GH.evs.length || GH.tuChoi) { GH.evs = []; GH.evLen = 0; return; }
+  const text = GH.evs.join("\n") + "\n", ma = GH.ma, tB = Date.now() - GH.t0, db = NK.db, uid = NK.uid, tu = NK.tu;
+  GH.evs = []; GH.evLen = 0;
+  const cuoi = kieu === "dung" || kieu === "dong";
+  for (let i = 0; i < text.length; i += 250000) {
+    const s = text.slice(i, i + 250000), n = GH.n++, xong = cuoi && i + 250000 >= text.length;
+    const lam = async () => {
+      if (GH.tuChoi && GH.ma === ma) return;
+      const z = kieu === "dong" ? { ma: "u8", b: new TextEncoder().encode(s) } : await nen(s);
+      const bt = writeBatch(db), len = z.b.length;
+      bt.set(doc(db, "ghi", ma + "__" + n), { uid, tu, phien: ma, n, z: Bytes.fromUint8Array(z.b), ma: z.ma, sz: len, at: serverTimestamp() });
+      const sua = { n: increment(1), sz: increment(len), t1: tB, cuoi: serverTimestamp() }; if (xong) sua.xong = true;   /* phiên đã dừng hẳn ⇒ Quản Trị thôi báo "đang ghi" */
+      bt.update(doc(db, "ghi_phien", ma), sua);
+      GH.treo += len; GH.sz += len;
+      bt.commit().then(() => { GH.treo -= len; }).catch(e => {
+        GH.treo -= len;
+        if (e && e.code === "permission-denied" && GH.ma === ma) { GH.tuChoi = true; dungGhi("máy chủ chối"); }
+      });
+      if (GH.treo > 6000000 && GH.dang) { GH.choLai = true; dungGhi("mạng yếu — tạm dừng"); }
+    };
+    if (kieu === "dong") lam().catch(() => {});
+    else GH.chuoi = GH.chuoi.then(lam, lam).catch(() => {});
+  }
+}
+function ngheGhi(){
+  const mo = new MutationObserver(recs => {
+    if (!GH.dang) return; for (const r of recs) GH.q.push(r);
+    if (!GH.henXL) GH.henXL = setTimeout(xuLy, GH.quaTai ? 400 : 100);
+  });
+  GH.mo = mo; mo.observe(document, { childList: true, subtree: true, attributes: true, characterData: true });
+  const on = (o, t, f, c) => { o.addEventListener(t, f, c); GH.nghe.push([o, t, f, c]); };
+  const CP = { capture: true, passive: true };
+  on(document, "input", () => { if (!GH.quetHen) GH.quetHen = setTimeout(quetO, 300); }, CP);
+  on(document, "change", () => { if (!GH.quetHen) GH.quetHen = setTimeout(quetO, 60); }, CP);
+  on(document, "scroll", e => {
+    const tg = e.target, el = (tg === document || tg === document.documentElement || tg === document.scrollingElement) ? null : tg;
+    const k = el ? idCua(el) : 0; if (el && !k) return;
+    const now = Date.now(), cu = GH.cuon.get(k) || 0;
+    if (now - cu < 150) { if (!GH.cuonHen.get(k)) GH.cuonHen.set(k, setTimeout(() => { GH.cuonHen.delete(k); GH.cuon.set(k, Date.now()); ghiCuon(el, k); }, 160)); return; }
+    GH.cuon.set(k, now); ghiCuon(el, k);
+  }, CP);
+  on(window, "resize", () => { if (GH.henW) return; GH.henW = setTimeout(() => { GH.henW = 0; su({ k: "w", w: innerWidth | 0, h: innerHeight | 0 }); }, 300); }, { passive: true });
+  on(document, "pointerdown", e => {
+    try {
+      const tg = e.target, el = tg && tg.nodeType === 1 ? tg : tg && tg.parentElement;
+      if (trongChe(el)) { su({ k: "p", b: 1 }); return; }
+      const ev = { k: "p", x: Math.round(e.clientX), y: Math.round(e.clientY) }, i = idCua(el); if (i) ev.i = i;
+      const l = nhan(el); if (l) ev.l = l.slice(0, 90);
+      su(ev);
+    } catch (x) {}
+  }, CP);
+  on(document, "pointermove", e => { if (e.pointerType !== "mouse") return; const now = Date.now(); if (now - (GH.chuot || 0) < 150) return; GH.chuot = now; su({ k: "c", x: Math.round(e.clientX), y: Math.round(e.clientY) }); }, CP);
+}
+function ghiCuon(el, k){ try { if (el) su({ k: "s", i: k, x: Math.round(el.scrollLeft), y: Math.round(el.scrollTop) }); else su({ k: "s", i: 0, x: Math.round(scrollX), y: Math.round(scrollY) }); } catch (e) {} }
+function boNghe(){
+  GH.nghe.splice(0).forEach(([o, t, f, c]) => { try { o.removeEventListener(t, f, c); } catch (e) {} });
+  try { GH.mo && GH.mo.disconnect(); } catch (e) {} GH.mo = null;
+  GH.cuonHen.forEach(h => clearTimeout(h)); GH.cuonHen.clear();
+}
+function batGhi(){
+  if (GH.dang || !NK.uid || !NK.db || NK.bo) return;
+  try {
+    GH.dang = true; GH.tuChoi = false; GH.loi = 0; GH.n = 0; GH.sz = 0; GH.evs = []; GH.evLen = 0; GH.treo = 0; GH.quaTai = 0; GH.tgXL = 0;
+    GH.t0 = Date.now();
+    GH.ma = NK.uid + "__" + GH.t0 + "__" + GT.app + "__" + PHIEN;
+    const dau = { uid: NK.uid, tu: NK.tu, app: GT.app, phien: PHIEN, t0: GH.t0, n: 0, sz: 0, t1: 0, w: innerWidth | 0, h: innerHeight | 0,
+                  ua: cat(navigator.userAgent, 200), build: banApp(), dev: maMay(), che: !!GH.che, may: cat(mayGon(), 120), bd: serverTimestamp(), cuoi: serverTimestamp() };
+    const ma = GH.ma;
+    setDoc(doc(NK.db, "ghi_phien", ma), dau).catch(e => { if (e && e.code === "permission-denied" && GH.ma === ma) { GH.tuChoi = true; dungGhi("máy chủ chối"); } });
+    ngheGhi();
+    su(chupToan());
+    GH.henTong = setInterval(() => { if (GH.dang && document.visibilityState !== "hidden") su(chupToan()); }, 10 * 60 * 1000);
+    GH.henQuet = setInterval(() => { if (GH.dang && document.visibilityState !== "hidden") quetO(); }, 1500);
+    GH.henDo = setInterval(() => {   /* máy yếu: bộ ghi ăn > 15% thời gian ⇒ gom thưa hơn; > 40% liền 3 lượt ⇒ dừng ghi */
+      const t = GH.tgXL; GH.tgXL = 0;
+      if (t > 4000) { if (++GH.quaTai >= 3) dungGhi("máy yếu — dừng ghi"); } else if (t > 1500) GH.quaTai = Math.max(GH.quaTai, 1); else GH.quaTai = 0;
+    }, 10000);
+    guiGH("dau");
+    ghi("🔴 bắt đầu ghi màn hình" + (GH.che ? " (che dữ liệu khách)" : ""));
+  } catch (e) { GH.dang = false; boNghe(); }
+}
+function dungGhi(lyDo){
+  if (!GH.dang) return;
+  try {
+    try { if (GH.q.length) xuLy(); } catch (e) {}
+    su({ k: "z", l: cat(lyDo, 60) });
+    GH.dang = false;
+    boNghe(); clearInterval(GH.henTong); clearInterval(GH.henQuet); clearInterval(GH.henDo); clearTimeout(GH.henXL); GH.henXL = 0; GH.q.length = 0;
+    if (GH.quetHen) { clearTimeout(GH.quetHen); GH.quetHen = 0; }
+    guiGH(lyDo === "đóng app" ? "dong" : "dung");
+    ghi("⏹ dừng ghi màn hình (" + cat(lyDo, 40) + ")");
+  } catch (e) {}
+}
+/* ── nghe lệnh của app Quản Trị: qt_ghi/{mã shop} + qt_ghi/_tatca ── */
+function denMs(v){ try { if (!v) return 0; if (typeof v.toMillis === "function") return v.toMillis(); if (typeof v === "number") return v; if (v.seconds) return v.seconds * 1000; } catch (e) {} return 0; }
+function xetGhi(){
+  try {
+    const A = GH.docA || {}, B = GH.docB || {}, now = Date.now();
+    const conA = A.bat === true && (!A.den || denMs(A.den) > now), conB = B.bat === true && (!B.den || denMs(B.den) > now) && A.tru !== true;
+    const muon = !!(conA || conB) && !NK.bo && !!NK.uid;
+    const che = conA ? A.che === true : B.che === true, live = conA && A.live === true;
+    const den = Math.max(conA ? denMs(A.den) : 0, conB ? denMs(B.den) : 0);
+    if (GH.henDen) { clearTimeout(GH.henDen); GH.henDen = 0; }
+    if (muon && den) GH.henDen = setTimeout(xetGhi, Math.max(1000, Math.min(den - now + 500, 2147000000)));
+    if (muon && GH.dang && che !== GH.che) dungGhi("đổi chế độ");
+    if (GH.live !== live) { GH.live = live; if (GH.henGui && live) { clearTimeout(GH.henGui); GH.henGui = setTimeout(() => { GH.henGui = 0; guiGH("gio"); }, 2000); } }
+    if (muon && !GH.dang && !GH.choLai) { GH.che = che; batGhi(); }
+    else if (!muon && GH.dang) dungGhi("Quản Trị tắt / hết giờ");
+    if (!muon) GH.choLai = false;
+  } catch (e) {}
+}
+function ngheLenh(){
+  boLenh();
+  if (!NK.uid || !NK.db) return;
+  const loi = () => {};
+  try { GH.huy.push(onSnapshot(doc(NK.db, "qt_ghi", NK.uid), s => { GH.docA = s.exists() ? s.data() : null; xetGhi(); }, loi)); } catch (e) {}
+  try { GH.huy.push(onSnapshot(doc(NK.db, "qt_ghi", "_tatca"), s => { GH.docB = s.exists() ? s.data() : null; xetGhi(); }, loi)); } catch (e) {}
+}
+function boLenh(){ GH.huy.splice(0).forEach(f => { try { f(); } catch (e) {} }); GH.docA = GH.docB = null; if (GH.henDen) { clearTimeout(GH.henDen); GH.henDen = 0; } }
+
+/* ═════════════════════ NGHE THAO TÁC (tầng 1) ═════════════════════ */
+try {
+  ghi("▶ mở app · bản " + banApp() + " · " + mayGon());
+  const CP = { capture: true, passive: true };
+  addEventListener("click", e => { const s = nhan(e.target); if (s) ghi("👆 " + s); }, CP);
+  addEventListener("change", e => {
+    const t = e.target; if (!t || !t.tagName) return;
+    if (t.tagName === "SELECT") ghi("🔽 chọn " + nhan(t));
+    else if (t.type === "checkbox" || t.type === "radio") ghi((t.checked ? "☑ " : "☐ ") + nhan(t));
+    else if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") ghi("✏️ nhập " + nhan(t));
+  }, CP);
+  addEventListener("online", () => { ghi("🌐 có mạng lại"); try { if (GH.dang) su({ k: "o", o: 1 }); } catch (e) {} });
+  addEventListener("offline", () => { ghi("📵 mất mạng"); try { if (GH.dang) su({ k: "o", o: 0 }); } catch (e) {} });
+  addEventListener("popstate", () => ghi("↩️ nút Trở về"));
+  addEventListener("beforeprint", () => ghi("🖨 in"));
+  addEventListener("copy", () => ghi("📋 sao chép"));
+  let anLuc = 0;
+  document.addEventListener("visibilitychange", () => {
+    try {
+      if (document.visibilityState === "hidden") {
+        anLuc = Date.now(); ghi("💤 ẩn app");
+        if (GH.dang) { su({ k: "h", h: 1 }); guiGH("an"); }
+        guiNK("an");
+      } else {
+        const p = anLuc ? Math.round((Date.now() - anLuc) / 60000) : 0; anLuc = 0;
+        ghi("👀 mở lại app" + (p >= 1 ? " (sau " + p + " phút)" : ""));
+        if (GH.dang) { su({ k: "h", h: 0 }); if (p >= 5) su(chupToan()); }
+        if (GH.choLai && GH.treo < 1000000) { GH.choLai = false; xetGhi(); }
+      }
+    } catch (e) {}
+  });
+  addEventListener("pagehide", () => { ghi("⏏ đóng app"); try { dungGhi("đóng app"); } catch (e) {} guiNK("dong"); luuNgay(); });
+  addEventListener("error", e => {
+    try {
+      const t = e.target;
+      if (t && t !== window && (t.src || t.href)) { const u = String(t.src || t.href); if (!/^(data|blob):/.test(u)) ghi("⚠️ tải hỏng " + String(t.tagName || "").toLowerCase() + " " + u.replace(/^https?:\/\//, "").slice(0, 70)); return; }
+      const st = (e.error && e.error.stack) || "";
+      if (e.message === "Script error." || RE_NGOAI.test(String(e.message || "") + " " + st)) return;
+      ghi("⚠️ lỗi: " + cat(e.message, 110)); if (GH.dang) su({ k: "e", m: cat(e.message, 140) });
+    } catch (x) {}
+  }, true);
+  addEventListener("unhandledrejection", e => {
+    try {
+      const r = e.reason || {}, m = (r && r.message) || String(r);
+      if (RE_NGOAI.test(m + " " + ((r && r.stack) || ""))) return;
+      ghi("⚠️ lỗi (promise): " + cat(m, 100)); if (GH.dang) su({ k: "e", m: cat(m, 140) });
+    } catch (x) {}
+  });
+} catch (e) {}
+
+/* ═════════════════════ TÌM APP FIREBASE CHÍNH + TÀI KHOẢN ═════════════════════ */
+function appChinh(){ try { return getApps().find(a => a && a.name === GT.fbTen && a.options && a.options.projectId === PROJ) || null; } catch (e) { return null; } }
+const cho = ms => new Promise(r => setTimeout(r, ms));
+async function shopSono(u){
+  for (let i = 0; i < 60; i++) {
+    try { const s = window.SKMOD && window.SKMOD.core && window.SKMOD.core.uid(); if (s) return String(s); } catch (e) {}
+    if (!NK.dangNguoi || NK.dangNguoi.uid !== u.uid) return null;
+    await cho(500);
+  }
+  return u.uid;
+}
+(async function khoiDong(){
+  let fa = null;
+  for (let i = 0; i < 450 && !fa; i++) { fa = appChinh(); if (!fa) await cho(400); }
+  if (!fa) { API.boQua = "không thấy app Firebase"; return; }
+  let auth, db; try { auth = getAuth(fa); db = getFirestore(fa); } catch (e) { API.boQua = "lỗi Firebase"; return; }
+  let daThayKhong = false;
+  onAuthStateChanged(auth, async u => {
+    try {
+      NK.dangNguoi = u || null;
+      if (!u) {
+        if (NK.uid) { ghi("🚪 đăng xuất"); guiNK("ra"); }
+        dungGhi("đăng xuất"); boLenh();
+        NK.uid = null; NK.tu = null; daThayKhong = true; NK.bo = false; return;
+      }
+      if (u.isAnonymous || !u.email || laChu(u.email)) {
+        NK.bo = true; NK.cho.length = 0; dungGhi("không ghi tài khoản này"); boLenh(); try { localStorage.removeItem(NK_K); } catch (e) {} return;
+      }
+      NK.bo = false;
+      let shop = u.uid;
+      if (GT.app === "sono") { shop = await shopSono(u); if (!shop || !NK.dangNguoi || NK.dangNguoi.uid !== u.uid) return; }
+      if (NK.uid === shop && NK.tu === u.uid) return;
+      NK.uid = shop; NK.tu = u.uid; NK.nv = shop !== u.uid; NK.db = db; NK.dung = false;
+      ghi((daThayKhong ? "🔑 đăng nhập" : "👤 đã đăng nhập sẵn") + (NK.nv ? " (máy nhân viên)" : ""));
+      henGui();
+      setTimeout(guiBu, 6000);
+      ngheLenh();
+    } catch (e) {}
+  });
+})();
+API.trangThai = () => ({ phien: PHIEN, uid: NK.uid, cho: NK.cho.length, n: NK.n, dung: NK.dung, bo: NK.bo, ghiMH: GH.dang, che: GH.che, live: GH.live, khuc: GH.n, sz: GH.sz, treo: GH.treo });
+API.guiNgay = () => { try { guiNK("tay"); if (GH.dang) { xuLy(); guiGH("tay"); } } catch (e) {} };
+})();
+</script>
+<!-- ═══════════════ HẾT [GTT] 📝 NHẬT KÝ DÙNG APP + 🎬 GHI MÀN HÌNH ═══════════════ -->
 </body>
 </html>
