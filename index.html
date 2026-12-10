@@ -2566,7 +2566,7 @@ window.ovPrintBrowser=ovPrintBrowser;
 /* ⚙️ CẤU HÌNH BÁN HÀNG — chủ phần mềm chỉnh tại đây */
 const ADMIN_EMAIL = 'cuahangminhtri1@gmail.com';   // email admin (chủ phần mềm)
 let   TRIAL_DAYS  = 14;                            // số ngày dùng thử miễn phí — [BV5] = billing/info.ngayThu do app Quản Trị đặt (trống ⇒ 14)
-const APP_VER = "2026-12-10-TS32";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
+const APP_VER = "2026-12-10-TS33";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
 const RENEW_PRICE = 50000;                         // giá mặc định 1 tháng (đồng) — admin đổi được
 let   BILLING     = null;                           // nạp từ billing/info nếu admin đã cấu hình
 
@@ -3411,7 +3411,7 @@ window.FB = { app:fbApp, auth, db,
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const APP_ID = "tro", APP_VERSION = "2026-12-10-TS32";
+const APP_ID = "tro", APP_VERSION = "2026-12-10-TS33";
 const FB = { apiKey:"AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k", authDomain:"so-no-cc57a.firebaseapp.com",
   projectId:"so-no-cc57a", storageBucket:"so-no-cc57a.firebasestorage.app",
   messagingSenderId:"571694791559", appId:"1:571694791559:web:8e409728a520e2d370b122" };
@@ -4839,7 +4839,8 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, serv
      Khối thêm riêng (bản GTT1, 2026-12-03) — không sửa dòng code nào của app; hỏng gì trong khối này app vẫn chạy y nguyên.
      • TẦNG 1 · NHẬT KÝ DÙNG APP (luôn chạy với tài khoản khách đăng nhập email): ghi THAO TÁC dạng chữ — mở app, bấm nút nào
        (chữ trên nút ≤ 28 ký tự, mã nút, tên hàm), đổi ô chọn, nhập vào ô nào (KHÔNG ghi chữ khách gõ), ẩn / mở lại app, mất mạng,
-       nút Trở về, in, lỗi… ⇒ gom gửi kho nk/ (5 phút / 60 dòng / lúc ẩn app một lần). Phím PIN chỉ ghi "phím PIN", không ghi số.
+       nút Trở về, in, lỗi… ⇒ gom gửi kho nk/ ([GTT3] gom 2 giờ / 200 dòng mới gửi 1 khúc; có dòng lỗi ⚠️ ⇒ gửi sau 10 giây; đóng app,
+       đăng xuất, đang ghi màn hình ⇒ gửi ngay; ẩn app chỉ CẤT vào máy — bị tắt ngang thì lần mở sau gửi bù). Phím PIN chỉ ghi "phím PIN", không ghi số.
      • TẦNG 3 · GHI MÀN HÌNH: CHỈ chạy khi chủ phần mềm bật trong app Quản Trị (qt_ghi/{mã shop} hoặc qt_ghi/_tatca, luôn có giờ
        tự tắt) ⇒ ghi cây giao diện + thay đổi + chạm / cuộn / ô nhập, nén gzip ⇒ kho ghi_phien/ + ghi/ ⇒ Quản Trị phát lại như video.
        Mật khẩu luôn che •••, vùng phím PIN che kín; chế độ "che dữ liệu khách" che luôn chữ + ô nhập (chỉ để lại chữ trên nút).
@@ -4851,7 +4852,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-10-TS32", ver:"GTT2" };
+const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-10-TS33", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
@@ -4921,8 +4922,8 @@ function nhan(t){
 const RE_NGOAI = /zalojsv2|zalojavascriptinterface|zalojs|jsbridge|fbquacamera|fb_?native|fb_?iab|reactnativewebview|webkit\.messagehandlers|__gcrweb|instantsearchsdkjsbridge|resizeobserver loop|failed to (?:register|update|install) a serviceworker/i;
 
 /* ═════════════════════ TẦNG 1 — NHẬT KÝ DÙNG APP (kho nk/) ═════════════════════ */
-const NK = { cho: [], n: 0, uid: null, tu: null, db: null, nv: false, dung: false, bo: false, tong: 0, giay: 0, demGiay: 0, hen: 0, luuHen: 0, dangNguoi: null };
-const NK_K = "gtt_nk_" + GT.app, NK_MAX = 3000;
+const NK = { cho: [], n: 0, uid: null, tu: null, db: null, nv: false, dung: false, bo: false, tong: 0, giay: 0, demGiay: 0, hen: 0, luuHen: 0, dangNguoi: null, coLoi: false, henLoi: 0 };
+const NK_K = "gtt_nk_" + GT.app, NK_MAX = 3000, NK_GOM = 2 * 60 * 60 * 1000, NK_DU = 200;   /* [GTT3] gom 2 giờ / 200 dòng mới gửi 1 khúc */
 function ghi(s){
   try {
     if (NK.bo || NK.tong >= NK_MAX) return;
@@ -4931,6 +4932,7 @@ function ghi(s){
     if (++NK.demGiay > 20) return;   /* chống bơm: ≤ 20 dòng / giây */
     const line = gio(new Date(t)) + " " + String(s).replace(/\s+/g, " ").slice(0, 150);
     NK.cho.push({ t, s: line }); NK.tong++;
+    if (/^⚠️/.test(String(s))) NK.coLoi = true;   /* [GTT3] dòng lỗi ⇒ gửi sớm */
     if (NK.tong === NK_MAX) NK.cho.push({ t, s: gio(new Date(t)) + " … quá " + NK_MAX + " dòng — ngưng ghi nhật ký phiên này" });
     if (NK.cho.length > 600) NK.cho.splice(0, NK.cho.length - 600);
     try { if (GH.dang) su({ k: "l", s: line }); } catch (e) {}
@@ -4940,13 +4942,17 @@ function ghi(s){
 API.ghi = s => ghi(cat(s, 150));
 function henGui(){
   if (!NK.uid || NK.dung) return;
-  if (NK.cho.length >= 60) return guiNK("du");
-  if (!NK.hen) NK.hen = setTimeout(() => { NK.hen = 0; guiNK("gio"); }, 5 * 60 * 1000);
+  if (NK.cho.length >= NK_DU) return guiNK("du");
+  if (NK.coLoi && !NK.henLoi) NK.henLoi = setTimeout(() => { NK.henLoi = 0; guiNK("loi"); }, 10 * 1000);   /* [GTT3] có lỗi ⇒ gom 10 giây rồi gửi */
+  let gap = false; try { gap = !!GH.dang; } catch (e) {}
+  if (!NK.hen) NK.hen = setTimeout(() => { NK.hen = 0; guiNK("gio"); }, gap ? 5 * 60 * 1000 : NK_GOM);   /* [GTT3] 2 giờ · đang ghi màn hình: 5 phút như cũ */
 }
 function guiNK(lyDo){
   try {
     if (NK.hen) { clearTimeout(NK.hen); NK.hen = 0; }
+    if (NK.henLoi) { clearTimeout(NK.henLoi); NK.henLoi = 0; }   /* [GTT3] */
     if (!NK.uid || !NK.db || NK.dung || !NK.cho.length) return;
+    NK.coLoi = false;   /* [GTT3] */
     while (NK.cho.length) {
       let i = 0, len = 0; while (i < NK.cho.length && i < 300 && len + NK.cho[i].s.length < 50000) { len += NK.cho[i].s.length + 1; i++; }
       if (!i) i = 1;
@@ -5333,7 +5339,7 @@ try {
       if (document.visibilityState === "hidden") {
         anLuc = Date.now(); ghi("💤 ẩn app");
         if (GH.dang) { su({ k: "h", h: 1 }); guiGH("an"); }
-        guiNK("an");
+        if (GH.dang || NK.coLoi || NK.cho.length >= NK_DU) guiNK("an"); else luuNgay();   /* [GTT3] ẩn app: chỉ CẤT vào máy (tắt ngang ⇒ lần mở sau gửi bù) — đủ 2 giờ / 200 dòng / có lỗi / đang ghi màn hình mới gửi */
       } else {
         const p = anLuc ? Math.round((Date.now() - anLuc) / 60000) : 0; anLuc = 0;
         ghi("👀 mở lại app" + (p >= 1 ? " (sau " + p + " phút)" : ""));
