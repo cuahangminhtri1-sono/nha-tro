@@ -743,7 +743,17 @@ function roomStatus(room){
   if(ts.length===0){ if(room.status==='reserved')return{key:'reserved',label:'Đã cọc'}; return{key:'empty',label:'Trống'}; }
   return{key:'occupied',label:'Đang thuê'};
 }
-function roomDebt(roomId){ return DB.where('invoices',i=>i.roomId===roomId && i.status!=='paid')
+/* [TS34] NỢ CŨ KHÔNG CỘNG 2 LẦN. Trước đây: hóa đơn kỳ mới cộng "nợ cũ" vào tổng nhưng hóa đơn cũ vẫn để
+   "chưa thu" ⇒ công nợ phòng đếm 2 lần, và trả xong kỳ mới thì kỳ sau lại kéo nợ hóa đơn cũ vào lần nữa (thu trùng).
+   Nay: hóa đơn cũ đã gộp vào kỳ mới chuyển trạng thái 'carried' (Đã chuyển nợ, còn lại 0, carriedTo = id hóa đơn nhận).
+   Dữ liệu cũ (trước TS34): hóa đơn có nợ cũ > 0 coi như ĐÃ GỒM các hóa đơn chưa thu kỳ trước nó ⇒ không đếm lại. */
+function debtInvoices(roomId,beforePeriod){
+  const open=DB.where('invoices',i=>i.roomId===roomId&&i.status!=='paid'&&i.status!=='carried'&&(!beforePeriod||i.period<beforePeriod))
+    .sort((a,b)=>String(a.period).localeCompare(String(b.period)));
+  let cut=-1; open.forEach((i,k)=>{ if((Number(i.previousDebt)||0)>0)cut=k; });
+  return { count:open.slice(Math.max(cut,0)), absorbed:cut>0?open.slice(0,cut):[] };
+}
+function roomDebt(roomId){ return debtInvoices(roomId).count
   .reduce((a,i)=>a+(i.remaining||0),0); }
 function roomEffectivePrice(room){ const c=activeContract(room.id); return c&&c.rentPrice?c.rentPrice:(room.basePrice||0); }
 function lastReading(roomId,serviceId,beforePeriod){
@@ -1579,7 +1589,8 @@ async function saveMeters(){ const svc=DB.byId('services',TS.meterState.service)
 function emptyState(icon,title,desc,action=''){ return `<div class="empty"><div class="ei">${icon}</div><h4>${esc(title)}</h4><p>${esc(desc)}</p>${action}</div>`; }
 function invStatusBadge(s){ return {paid:'<span class="badge-s b-ok"><span class="dot"></span>Đã thu</span>',
   partial:'<span class="badge-s b-gold"><span class="dot"></span>Thu 1 phần</span>',
-  unpaid:'<span class="badge-s b-danger"><span class="dot"></span>Chưa thu</span>'}[s]||s; }
+  unpaid:'<span class="badge-s b-danger"><span class="dot"></span>Chưa thu</span>',
+  carried:'<span class="badge-s b-dim"><span class="dot"></span>Đã chuyển nợ</span>'}[s]||s; }   /* [TS34] */
 
 /* ============================================================
    HÓA ĐƠN (Invoices)
@@ -1628,6 +1639,7 @@ async function delInvoice(id){ const inv=DB.byId('invoices',id);
   if(inv.paid>0){ if(!await confirmDlg({title:'Hóa đơn đã có thanh toán',msg:`Đã thu ${fmt(inv.paid)}đ. Xoá sẽ xoá cả lịch sử thu của hóa đơn này.`,danger:true,okText:'Vẫn xoá'}))return; }
   else if(!await confirmDlg({title:'Xoá hóa đơn?',danger:true,okText:'Xoá'}))return;
   for(const p of DB.where('payments',p=>p.invoiceId===id))await DB.del('payments',p.id);
+  for(const o of DB.where('invoices',x=>x.carriedTo===id)){ uncarryInvoice(o); await DB.put('invoices',o); }   /* [TS34] */
   await DB.del('invoices',id); closeModal&&closeModal(); toast('Đã xoá hóa đơn'); viewInvoices($('#view'));
 }
 
@@ -1638,8 +1650,24 @@ function billingContext(roomId,period){
   const vehicles=roomTenants(roomId).reduce((a,t)=>a+(t.vehicles||0),0)||0;
   const con=activeContract(roomId);
   // nợ cũ = tổng còn nợ của các hóa đơn kỳ trước (không tính kỳ đang lập)
-  const prevDebt=DB.where('invoices',i=>i.roomId===roomId&&i.period<period&&i.status!=='paid').reduce((a,i)=>a+i.remaining,0);
+  // [TS34] + phần đã gộp sẵn vào hóa đơn kỳ này (khi sửa lại) · bỏ hóa đơn đã chuyển nợ / đã nằm trong hóa đơn sau
+  const ex=DB.where('invoices',i=>i.roomId===roomId&&i.period===period)[0];
+  const carriedIn=ex?DB.where('invoices',i=>i.carriedTo===ex.id).reduce((a,i)=>a+(Number(i.carriedAmount)||0),0):0;
+  const prevDebt=debtInvoices(roomId,period).count.reduce((a,i)=>a+(i.remaining||0),0)+carriedIn;
   return {room,rep,occupants,vehicles,con,prevDebt};
+}
+/* [TS34] Gộp nợ: hóa đơn kỳ mới có nợ cũ > 0 ⇒ các hóa đơn chưa thu kỳ trước chuyển 'carried' (không đếm lại).
+   Nợ cũ = 0 ⇒ trả lại các hóa đơn đã gộp vào nó (nếu có). */
+function uncarryInvoice(o){ delete o.carriedTo; delete o.carriedAmount; delete o.carriedDate;
+  Object.assign(o,Bill.applyPayment(o,0)); return o; }
+async function carryDebtInto(inv){
+  const into=DB.where('invoices',i=>i.carriedTo===inv.id);
+  if(!((Number(inv.previousDebt)||0)>0)){ for(const o of into){ uncarryInvoice(o); await DB.put('invoices',o); } return; }
+  const d=debtInvoices(inv.roomId,inv.period);
+  const mark=async(o,amt)=>{ o.carriedTo=inv.id; o.carriedAmount=amt; o.carriedDate=today(); o.status='carried'; o.remaining=0;
+    await DB.put('invoices',o); };
+  for(const o of d.count) await mark(o,Number(o.remaining)||0);
+  for(const o of d.absorbed) await mark(o,0);   /* dữ liệu cũ: số này đã nằm trong hóa đơn có nợ cũ ở trên */
 }
 function quickInvoiceRoom(roomId,period){
   const rooms=DB.all('rooms').filter(r=>roomStatus(r).key==='occupied'||r.id===roomId);
@@ -1673,7 +1701,7 @@ function renderBillingModal(){
           <input class="inp" type="month" value="${period}" onchange="TS.billPeriod=this.value;renderBillingModal()"></div>
       </div>
       ${ctx.rep?`<div class="info-box" style="margin-bottom:14px">👤 ${esc(ctx.rep.name)} · ${ctx.occupants} người ở · ${ctx.vehicles} xe</div>`:'<div class="warn-box" style="margin-bottom:14px">⚠ Phòng chưa có khách đại diện.</div>'}
-      ${existing?`<div class="warn-box" style="margin-bottom:14px">⚠ Đã có hóa đơn kỳ này. Lưu sẽ ghi đè (giữ nguyên số đã thu ${fmt(existing.paid)}đ).</div>`:''}
+      ${existing&&existing.status==='carried'?`<div class="warn-box" style="margin-bottom:14px">⚠ Hóa đơn kỳ này đã chuyển nợ sang ${(DB.byId('invoices',existing.carriedTo)||{}).period?monthLabel(DB.byId('invoices',existing.carriedTo).period):'kỳ sau'}. Muốn sửa thì xoá hoặc sửa hóa đơn kỳ đó trước.</div>`:existing?`<div class="warn-box" style="margin-bottom:14px">⚠ Đã có hóa đơn kỳ này. Lưu sẽ ghi đè (giữ nguyên số đã thu ${fmt(existing.paid)}đ).</div>`:''}
 
       <div class="field"><label>Tiền phòng</label>
         <div class="inp-suffix"><input class="inp" id="bRent" type="number" value="${ctx.con&&ctx.con.rentPrice?ctx.con.rentPrice:ctx.room.basePrice}" oninput="calcBill()"><span class="sfx">đ</span></div></div>
@@ -1684,7 +1712,7 @@ function renderBillingModal(){
       <div class="form-row fr2" style="margin-top:16px">
         <div class="field" style="margin:0"><label>Nợ cũ chuyển sang</label>
           <div class="inp-suffix"><input class="inp" id="bPrevDebt" type="number" value="${ctx.prevDebt}" oninput="calcBill()"><span class="sfx">đ</span></div>
-          <div class="hint">Tự tính từ hóa đơn chưa thu trước đó.</div></div>
+          <div class="hint">Tự tính từ hóa đơn chưa thu trước đó. Có nợ cũ thì hóa đơn cũ chuyển sang "Đã chuyển nợ", chỉ thu ở hóa đơn này.</div></div>
         <div class="field" style="margin:0"><label>Ghi chú nợ cũ</label><input class="inp" id="bPrevNote" placeholder="(tuỳ chọn)"></div>
       </div>
       <div class="form-row fr2">
@@ -1753,6 +1781,7 @@ async function saveBilling(){ const {ctx,lines}=collectBillLines();
     services:lines,context:{occupants:ctx.occupants,vehicles:ctx.vehicles,prorate:false},
     previousDebt:parseNum($('#bPrevDebt').value),discount:parseNum($('#bDiscount').value),surcharge:parseNum($('#bSurcharge').value)});
   const existing=TS._billExisting;
+  if(existing&&existing.status==='carried'){ toast('Hóa đơn này đã chuyển nợ sang kỳ sau — sửa hoặc xoá hóa đơn kỳ sau trước','warn'); return; }   /* [TS34] */
   inv.roomId=TS.billRoom; inv.buildingId=ctx.room.buildingId; inv.tenantName=ctx.rep?ctx.rep.name:'';
   inv.discountNote=''; inv.surchargeNote=$('#bPrevNote').value.trim();
   inv.createdDate=today(); inv.dueDate=TS.billPeriod+'-10';
@@ -1760,6 +1789,7 @@ async function saveBilling(){ const {ctx,lines}=collectBillLines();
     const p=Bill.applyPayment(inv,existing.paid); Object.assign(inv,p); }
   else { inv.seq=(DB.where('invoices',i=>i.period===TS.billPeriod).length)+1; }
   await DB.put('invoices',inv);
+  await carryDebtInto(inv);   /* [TS34] */
   // Lưu chỉ số điện nước nếu chọn
   if($('#bSaveMeter')&&$('#bSaveMeter').checked){ for(const l of lines){ if(l.type==='metered'){
     const ex=DB.where('readings',x=>x.roomId===TS.billRoom&&x.serviceId===l.id&&x.period===TS.billPeriod)[0];
@@ -1792,11 +1822,12 @@ async function batchBilling(){ const period=TS.invPeriod||nowMonth();
     const inv=Bill.computeInvoice({period,roomName:room.name,rentOverride:ctx.con&&ctx.con.rentPrice?ctx.con.rentPrice:room.basePrice,
       services:lines,context:{occupants:ctx.occupants,vehicles:ctx.vehicles,prorate:false},previousDebt:ctx.prevDebt});
     const ex=DB.where('invoices',i=>i.roomId===room.id&&i.period===period)[0];
+    if(ex&&ex.status==='carried')continue;   /* [TS34] hóa đơn đã chuyển nợ sang kỳ sau: không ghi đè */
     inv.roomId=room.id; inv.buildingId=room.buildingId; inv.tenantName=ctx.rep?ctx.rep.name:'';
     inv.createdDate=today(); inv.dueDate=period+'-10';
     if(ex){ inv.id=ex.id; inv.seq=ex.seq; const p=Bill.applyPayment(inv,ex.paid); Object.assign(inv,p); }
     else { inv.seq=++seq; }
-    await DB.put('invoices',inv); n++; }
+    await DB.put('invoices',inv); await carryDebtInto(inv); n++; }   /* [TS34] */
   toast(`Đã lập ${n} hóa đơn kỳ ${monthLabel(period)}`,'ok','Hoàn tất'); markCl('invoice');
   TS.invPeriod=period; viewInvoices($('#view'));
 }
@@ -1864,7 +1895,7 @@ function viewPayments(v){
    CÔNG NỢ (Debt)
    ============================================================ */
 function viewDebt(v){
-  const rows=DB.all('rooms').map(r=>{ const invs=DB.where('invoices',i=>i.roomId===r.id&&i.status!=='paid').sort((a,b)=>a.period.localeCompare(b.period));
+  const rows=DB.all('rooms').map(r=>{ const invs=debtInvoices(r.id).count;   /* [TS34] */
     const debt=invs.reduce((a,i)=>a+i.remaining,0); return {r,invs,debt}; }).filter(x=>x.debt>0).sort((a,b)=>b.debt-a.debt);
   const total=rows.reduce((a,x)=>a+x.debt,0);
   $('#topActions').innerHTML=rows.length?`<button class="btn btn-ghost" onclick="copyDebtReminders()">📋 Sao chép danh sách nhắc nợ</button>`:'';
@@ -2566,7 +2597,7 @@ window.ovPrintBrowser=ovPrintBrowser;
 /* ⚙️ CẤU HÌNH BÁN HÀNG — chủ phần mềm chỉnh tại đây */
 const ADMIN_EMAIL = 'cuahangminhtri1@gmail.com';   // email admin (chủ phần mềm)
 let   TRIAL_DAYS  = 14;                            // số ngày dùng thử miễn phí — [BV5] = billing/info.ngayThu do app Quản Trị đặt (trống ⇒ 14)
-const APP_VER = "2026-12-10-TS33";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
+const APP_VER = "2026-12-11-TS34";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
 const RENEW_PRICE = 50000;                         // giá mặc định 1 tháng (đồng) — admin đổi được
 let   BILLING     = null;                           // nạp từ billing/info nếu admin đã cấu hình
 
@@ -3411,7 +3442,7 @@ window.FB = { app:fbApp, auth, db,
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const APP_ID = "tro", APP_VERSION = "2026-12-10-TS33";
+const APP_ID = "tro", APP_VERSION = "2026-12-11-TS34";
 const FB = { apiKey:"AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k", authDomain:"so-no-cc57a.firebaseapp.com",
   projectId:"so-no-cc57a", storageBucket:"so-no-cc57a.firebasestorage.app",
   messagingSenderId:"571694791559", appId:"1:571694791559:web:8e409728a520e2d370b122" };
@@ -4852,7 +4883,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-10-TS33", ver:"GTT3" };
+const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-11-TS34", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
