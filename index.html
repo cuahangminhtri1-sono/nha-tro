@@ -596,6 +596,8 @@ const Fire = {
   async put(store,obj){ const F=this.F; if(!obj.id)obj.id=uid(store[0]);
     const data=Object.assign({},obj); delete data.id; await F.setDoc(this._doc(store,obj.id),data); return obj; },
   async del(store,id){ const F=this.F; await F.deleteDoc(this._doc(store,id)); },
+  /* [TS36] ghi RIÊNG vài trường (update ⇒ bản ghi đã bị xoá thì không hồi sinh, trường khác máy khác vừa sửa không bị đè) */
+  async patch(store,id,fields){ const F=this.F; const b=F.writeBatch(F.db); b.update(this._doc(store,id),fields); await b.commit(); },
   async bulkPut(store,arr){ const F=this.F;
     for(let i=0;i<arr.length;i+=450){ const b=F.writeBatch(F.db);
       arr.slice(i,i+450).forEach(o=>{ if(!o.id)o.id=uid(store[0]); const data=Object.assign({},o); delete data.id;
@@ -609,7 +611,7 @@ const Fire = {
 /* Cache-through — giữ dữ liệu trong RAM để render tức thì; ghi xuống Firestore nền */
 const DB = {
   adapter:Fire,
-  async loadAll(){ for(const s of STORES){ try{ TS.cache[s]=await this.adapter.getAll(s); }catch(e){ TS.cache[s]=TS.cache[s]||[]; if(e&&e.code==='permission-denied'&&typeof bv4BiChoi==='function')bv4BiChoi(); } } this._loadSettings(); },   /* [BV4] */
+  async loadAll(){ for(const s of STORES){ try{ TS.cache[s]=await this.adapter.getAll(s); }catch(e){ TS.cache[s]=TS.cache[s]||[]; if(e&&e.code==='permission-denied'&&typeof bv4BiChoi==='function')bv4BiChoi(); } } this._loadSettings(); this.khopThu(); },   /* [BV4] · [TS36] khớp đã thu */
   all(store){ return TS.cache[store]||[]; },
   byId(store,id){ return (TS.cache[store]||[]).find(x=>x.id===id)||null; },
   where(store,fn){ return (TS.cache[store]||[]).filter(fn); },
@@ -626,6 +628,22 @@ const DB = {
     return obj; },
   async del(store,id){ TS.cache[store]=(TS.cache[store]||[]).filter(x=>x.id!==id);
     this._bg(this.adapter.del(store,id),store); },
+  async patch(store,id,fields){ const o=this.byId(store,id); if(o) Object.assign(o,fields);   /* [TS36] */
+    this._bg(this.adapter.patch(store,id,fields),store); },
+  /* [TS36] TỰ KHỚP SỐ ĐÃ THU. Mỗi lần thu tiền là 1 phiếu riêng (payments) ⇒ phiếu không bao giờ mất; còn "đã thu" trên hóa đơn
+     là số tính sẵn và từng bị máy khác ghi đè (2 máy cùng thu 1 hóa đơn ⇒ hóa đơn chỉ còn 1 lần trả). Nay: đã thu của hóa đơn
+     NHỎ HƠN tổng các phiếu thu của nó ⇒ sửa lên đúng tổng phiếu (chỉ tăng, không bao giờ giảm — dữ liệu cũ không bị đụng). */
+  khopThu(){ try{
+    const vnd=n=>(n==null||isNaN(n))?0:Math.round(n), tong=new Map();
+    (TS.cache.payments||[]).forEach(p=>{ if(!p||!p.invoiceId)return; const a=vnd(parseNum(p.amount)); if(!(a>0))return;
+      tong.set(p.invoiceId,vnd((tong.get(p.invoiceId)||0)+a)); });
+    (TS.cache.invoices||[]).slice().forEach(inv=>{ const t=tong.get(inv.id); if(!(t>0))return;
+      const cu=vnd(parseNum(inv.paid)); if(!(t>cu))return;
+      const d=Bill.applyPayment(Object.assign({},inv,{paid:0}),t);
+      const f=(inv.status==='carried')?{paid:d.paid,overpaid:d.overpaid}:{paid:d.paid,remaining:d.remaining,overpaid:d.overpaid,status:d.status};
+      console.info('[TS36] khớp đã thu',inv.id,cu,'→',t); this.patch('invoices',inv.id,f); });
+  }catch(e){ console.warn('[TS36] khopThu',e); } },
+  khopThuSau(ms){ const self=this; clearTimeout(this._kt); this._kt=setTimeout(function(){ self.khopThu(); },ms||1200); },
   async bulk(store,arr){ const self=this; arr.forEach(function(o){ if(!o.id)o.id=uid(store[0]); self._upsert(store,o); });
     this._bg(this.adapter.bulkPut(store,arr),store); },
   /* clearAll GIỮ NGUYÊN await: xoá/phục hồi phải đúng thứ tự nên bắt buộc có mạng */
@@ -637,6 +655,7 @@ const DB = {
         const un=self.adapter.listen(st,function(snap){
           try{ TS.cache[st]=snap.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }); }catch(e){ return; }
           if(st==='meta') self._loadSettings();
+          if(st==='payments'||st==='invoices') self.khopThuSau();   /* [TS36] */
           /* thay đổi do chính máy này vừa ghi → giao diện đã hiện rồi, không cần vẽ lại */
           if(snap.metadata && snap.metadata.hasPendingWrites) return;
           self._scheduleRender();
@@ -1867,7 +1886,9 @@ async function savePayment(invoiceId){ const amount=parseNum($('#pAmount').value
   if(amount<=0){toast('Nhập số tiền thu','warn');return;}
   const inv=DB.byId('invoices',invoiceId);
   await DB.put('payments',{invoiceId,roomId:inv.roomId,amount,date:$('#pDate').value||today(),method:$('#pMethod').value,note:$('#pNote').value.trim()});
-  const p=Bill.applyPayment(inv,amount); Object.assign(inv,p); await DB.put('invoices',inv);
+  const p=Bill.applyPayment(inv,amount); Object.assign(inv,p);
+  await DB.patch('invoices',inv.id,{paid:p.paid,remaining:p.remaining,overpaid:p.overpaid,status:p.status});   /* [TS36] chỉ ghi phần tiền, không ghi đè cả hóa đơn */
+  DB.khopThuSau();
   closeModal(); toast(`Đã thu ${fmt(amount)}đ${p.overpaid?` (dư ${fmt(p.overpaid)}đ)`:''}`,'ok');
   if(TS.route==='payments')viewPayments($('#view')); else if(TS.route==='debt')viewDebt($('#view')); else viewInvoices($('#view'));
 }
@@ -2597,7 +2618,7 @@ window.ovPrintBrowser=ovPrintBrowser;
 /* ⚙️ CẤU HÌNH BÁN HÀNG — chủ phần mềm chỉnh tại đây */
 const ADMIN_EMAIL = 'cuahangminhtri1@gmail.com';   // email admin (chủ phần mềm)
 let   TRIAL_DAYS  = 14;                            // số ngày dùng thử miễn phí — [BV5] = billing/info.ngayThu do app Quản Trị đặt (trống ⇒ 14)
-const APP_VER = "2026-12-13-TS35";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
+const APP_VER = "2026-12-15-TS36";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
 const RENEW_PRICE = 50000;                         // giá mặc định 1 tháng (đồng) — admin đổi được
 let   BILLING     = null;                           // nạp từ billing/info nếu admin đã cấu hình
 
@@ -3444,7 +3465,7 @@ window.FB = { app:fbApp, auth, db,
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const APP_ID = "tro", APP_VERSION = "2026-12-13-TS35";
+const APP_ID = "tro", APP_VERSION = "2026-12-15-TS36";
 const FB = { apiKey:"AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k", authDomain:"so-no-cc57a.firebaseapp.com",
   projectId:"so-no-cc57a", storageBucket:"so-no-cc57a.firebasestorage.app",
   messagingSenderId:"571694791559", appId:"1:571694791559:web:8e409728a520e2d370b122" };
@@ -4885,7 +4906,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-13-TS35", ver:"GTT3" };
+const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-15-TS36", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
