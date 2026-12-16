@@ -2622,7 +2622,7 @@ window.ovPrintBrowser=ovPrintBrowser;
 /* ⚙️ CẤU HÌNH BÁN HÀNG — chủ phần mềm chỉnh tại đây */
 const ADMIN_EMAIL = 'cuahangminhtri1@gmail.com';   // email admin (chủ phần mềm)
 let   TRIAL_DAYS  = 14;                            // số ngày dùng thử miễn phí — [BV5] = billing/info.ngayThu do app Quản Trị đặt (trống ⇒ 14)
-const APP_VER = "2026-12-16-TS37";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
+const APP_VER = "2026-12-16-TS38";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
 const RENEW_PRICE = 50000;                         // giá mặc định 1 tháng (đồng) — admin đổi được
 let   BILLING     = null;                           // nạp từ billing/info nếu admin đã cấu hình
 
@@ -3469,7 +3469,7 @@ window.FB = { app:fbApp, auth, db,
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const APP_ID = "tro", APP_VERSION = "2026-12-16-TS37";
+const APP_ID = "tro", APP_VERSION = "2026-12-16-TS38";
 const FB = { apiKey:"AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k", authDomain:"so-no-cc57a.firebaseapp.com",
   projectId:"so-no-cc57a", storageBucket:"so-no-cc57a.firebasestorage.app",
   messagingSenderId:"571694791559", appId:"1:571694791559:web:8e409728a520e2d370b122" };
@@ -4910,7 +4910,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-16-TS37", ver:"GTT3" };
+const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-16-TS38", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
@@ -5470,6 +5470,230 @@ API.guiNgay = () => { try { guiNK("tay"); if (GH.dang) { xuLy(); guiGH("tay"); }
 })();
 </script>
 <!-- ═══════════════ HẾT [GTT] 📝 NHẬT KÝ DÙNG APP + 🎬 GHI MÀN HÌNH ═══════════════ -->
+<!-- ═══════════════ [KX1] 🛑 TẮT KHẨN CẤP · ⬆️ BUỘC CẬP NHẬT — app Quản Trị 5.6.16 điều khiển · app=tro ═══════════════
+     Khối thêm riêng (bản KX1, 2026-12-16) — không sửa dòng code nào của app; hỏng gì trong khối này app vẫn chạy y nguyên.
+     • Chủ phần mềm (app Quản Trị → Sức khoẻ → Vận hành → "Công tắc 8 app", hoặc hồ sơ 1 khách) ghi:
+         cả hệ:      billing/config.kx.tro  = { tat:{ "*"|"in"|"fn": {ly, at, boi, ds?} }, min:"số bản tối thiểu" }
+         riêng khách: accounts/{uid}.remote.kx.tro (cùng khuôn)
+       Khoá theo mã app ⇒ không lẫn với công tắc của Sổ Nợ (billing/config.tat) hay app khác.
+     • "*"  = CẢ APP đang bảo trì: hiện màn "đang bảo trì" che app (dữ liệu vẫn nguyên, tin nhắn của chủ phần mềm vẫn hiện trên).
+              Tài khoản chủ phần mềm KHÔNG bị che (để tự thử bản sửa).
+       "in" = tạm tắt lệnh In. "fn" = tạm tắt các nút theo tên thấy trong Nhật ký dùng app: tên hàm (vd luuDon), {data-act}, #id.
+     • Buộc cập nhật: bản đang chạy cũ hơn "min" ⇒ chờ lúc app RẢNH (15 giây không chạm, không ô nhập đang có chữ) mới hiện
+       màn "Cần cập nhật". Tải lại 2 lần trong 30 phút vẫn cũ ⇒ cho "Dùng tạm 30 phút". Mất mạng / số bản không đọc được ⇒ không chặn.
+     • Chỉ nghe 2 doc (billing/config · accounts/{uid}) khi đã đăng nhập email; không ghi gì lên máy chủ.
+     • Không chạy ở trang khách (?view= · ?ct= · ?vt=). Ranh giới khối: từ dòng này tới "HẾT [KX1]". ═══════════════ -->
+<script type="module" id="kx1-js">
+import { getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+(function(){
+"use strict";
+const KX = { app:"tro", fbTen:"tro", ten:"TrọSafe", buildMac:"2026-12-16-TS38", ver:"KX1" };
+if (window.__KX1__) return;
+const API = window.__KX1__ = { ver: KX.ver, app: KX.app };
+const PROJ = "so-no-cc57a", CHU = "cuahangminhtri1@gmail.com", HOT = "0977823979", K_CN = "kx1_cn_" + KX.app;
+try { const q = new URLSearchParams(location.search); if (q.get("view") || q.get("ct") || q.get("vt")) { API.boQua = "trang khách"; return; } } catch (e) {}
+try {
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const LS = k => { try { const o = JSON.parse(localStorage.getItem(k) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+const LSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+function banApp(){
+  if (API._ban) return API._ban;
+  let b = "";
+  try { const re = new RegExp("\\bAPP_" + "(?:BUILD|VER)\\s*=\\s*[\"'`]([^\"'`\\r\\n]{1,80})[\"'`]"), ss = document.getElementsByTagName("script");
+    for (let i = 0; i < ss.length; i++) { if (ss[i].id === "kx1-js" || ss[i].id === "gtt-js") continue; const m = re.exec(ss[i].textContent || ""); if (m) { b = m[1]; break; } } } catch (e) {}
+  return (API._ban = String(b || KX.buildMac).slice(0, 60));
+}
+function soBan(b){ const m = /^(\d{4})-(\d\d)-(\d\d)-[A-Za-z]*(\d+)/.exec(String(b || "").trim()); return m ? [Number(m[1] + m[2] + m[3]), Number(m[4])] : null; }
+function banCuHon(a, b){ const x = soBan(a), y = soBan(b); if (!x || !y) return false; return x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]); }   /* không hiểu số bản ⇒ KHÔNG ép */
+/* ───────── trạng thái công tắc ───────── */
+let CH = { tat:{}, min:"" }, RI = { tat:{}, min:"" }, laChu = false, coNguoi = false;
+function layApp(x){
+  const o = { tat:{}, min:"" };
+  try {
+    const a = x && x.kx && typeof x.kx === "object" ? x.kx[KX.app] : null; if (!a || typeof a !== "object") return o;
+    const t = a.tat && typeof a.tat === "object" ? a.tat : {};
+    ["*", "in", "fn"].forEach(k => { const v = t[k]; if (v === true) o.tat[k] = {}; else if (v && typeof v === "object" && v.tat !== false) o.tat[k] = v; });
+    if (typeof a.min === "string" && a.min.length <= 80) o.min = a.min.trim();
+  } catch (e) {}
+  return o;
+}
+const tatCua = k => RI.tat[k] || CH.tat[k] || null;
+const dangTat = k => coNguoi && !!tatCua(k);
+function dsFn(){
+  const out = [];
+  [RI.tat.fn, CH.tat.fn].forEach(v => { if (v && Array.isArray(v.ds)) v.ds.forEach(s => { s = String(s || "").trim(); if (/^[#{]?[\w$.\-]{1,40}\}?$/.test(s) && out.indexOf(s) < 0 && out.length < 30) out.push(s); }); });
+  return out;
+}
+API.trangThai = () => ({ ban: banApp(), chung: CH, rieng: RI, laChu, coNguoi });
+/* ───────── giao diện ───────── */
+const F = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+function css(){
+  if (document.getElementById("kx1-css")) return;
+  const s = document.createElement("style"); s.id = "kx1-css";
+  s.textContent =
+    "#kx1-bt,#kx1-cn,#kx1-hop{position:fixed;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font:15px/1.5 " + F + "}"
+    + "#kx1-bt{z-index:2147483300;background:#0b1220}#kx1-cn{z-index:2147483350;background:rgba(5,8,15,.72)}#kx1-hop{z-index:2147483360;background:rgba(5,8,15,.55)}"
+    + "#kx1-bt .c,#kx1-cn .c,#kx1-hop .c{width:100%;max-width:420px;max-height:calc(100vh - 32px);overflow:auto;background:#fff;color:#14171f;border-radius:16px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.45);box-sizing:border-box;text-align:left}"
+    + "#kx1-bt h4,#kx1-cn h4,#kx1-hop h4{margin:0 0 8px;font-size:18px;line-height:1.35;color:#14171f}"
+    + "#kx1-bt p,#kx1-cn p,#kx1-hop p{margin:0 0 10px;color:#14171f}"
+    + ".kx1-ly{background:#fff7e6;border:1px solid #f5d38a;border-radius:10px;padding:8px 10px;margin:0 0 10px;white-space:pre-wrap;word-break:break-word;color:#5c3b00}"
+    + ".kx1-b{display:block;width:100%;margin-top:8px;border:0;border-radius:11px;padding:12px;font:700 15px/1.3 " + F + ";cursor:pointer;text-align:center;text-decoration:none;box-sizing:border-box;background:#16a34a;color:#fff}"
+    + ".kx1-b.phu{background:#eef1f6;color:#14171f}";
+  (document.head || document.documentElement).appendChild(s);
+}
+const lyCua = k => { const a = tatCua(k) || {}; return typeof a.ly === "string" ? a.ly.slice(0, 300) : ""; };
+function nutHoTro(){
+  let h = "";
+  try { if (window.BV5 && typeof window.BV5.moHopThu === "function") h += '<button type="button" class="kx1-b phu" data-k="ht">💬 Nhắn chủ phần mềm</button>'; } catch (e) {}
+  let so = HOT; try { if (window.BV5 && typeof window.BV5.hotline === "function") so = String(window.BV5.hotline() || HOT).replace(/[^\d+]/g, "") || HOT; } catch (e) {}
+  return h + '<a class="kx1-b phu" href="tel:' + esc(so) + '">📞 Gọi ' + esc(so) + "</a>";
+}
+function bamHoTro(e, dong){
+  const b = e.target && e.target.closest ? e.target.closest("[data-k]") : null; if (!b) return false;
+  const k = b.getAttribute("data-k");
+  if (k === "ht") { try { dong && dong(); window.BV5.moHopThu(); } catch (x) {} return true; }
+  if (k === "lai") { taiLai(); return true; }
+  if (k === "ok") { dong && dong(); return true; }
+  return false;
+}
+/* màn bảo trì CẢ APP */
+function veBaoTri(){
+  const can = dangTat("*") && !laChu;
+  let el = document.getElementById("kx1-bt");
+  if (!can) { if (el) el.remove(); return; }
+  const ly = lyCua("*"), key = ly;
+  if (el && el.getAttribute("data-ly") === key) return;
+  css(); if (el) el.remove();
+  el = document.createElement("div"); el.id = "kx1-bt"; el.setAttribute("data-ly", key); el.setAttribute("role", "alertdialog"); el.setAttribute("aria-modal", "true");
+  el.innerHTML = '<div class="c"><h4>🛠 ' + esc(KX.ten) + " đang bảo trì</h4>"
+    + "<p>Chủ phần mềm đang tạm dừng app để sửa cho tốt hơn. Dữ liệu của bạn vẫn còn nguyên. Bạn mở lại sau ít phút nhé — sửa xong app tự mở lại, không cần làm gì.</p>"
+    + (ly ? '<div class="kx1-ly">' + esc(ly) + "</div>" : "")
+    + '<button type="button" class="kx1-b" data-k="lai">🔄 Thử lại</button>' + nutHoTro() + "</div>";
+  el.addEventListener("click", e => { bamHoTro(e); }, false);
+  (document.body || document.documentElement).appendChild(el);
+}
+/* hộp "tính năng đang bảo trì" */
+let _hopLuc = 0;
+function hopBaoTri(k, ten){
+  if (Date.now() - _hopLuc < 1200) return; _hopLuc = Date.now();
+  try {
+    css(); const cu = document.getElementById("kx1-hop"); if (cu) cu.remove();
+    const ly = lyCua(k), d = document.createElement("div"); d.id = "kx1-hop"; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-modal", "true");
+    d.innerHTML = '<div class="c"><h4>🛠 ' + esc(ten) + " đang bảo trì</h4><p>Chủ phần mềm đang tạm tắt chức năng này để sửa. Các phần khác của app vẫn dùng bình thường, dữ liệu vẫn còn nguyên.</p>"
+      + (ly ? '<div class="kx1-ly">' + esc(ly) + "</div>" : "") + '<button type="button" class="kx1-b" data-k="ok">Đã hiểu</button>' + nutHoTro() + "</div>";
+    const dong = () => d.remove();
+    d.addEventListener("click", e => { if (e.target === d) { dong(); return; } bamHoTro(e, dong); }, false);
+    (document.body || document.documentElement).appendChild(d);
+  } catch (e) {}
+}
+/* lệnh In */
+try {
+  const goc = window.print;
+  if (typeof goc === "function" && !goc.__kx1) {
+    const g = function(){ if (dangTat("in")) { hopBaoTri("in", "In"); return; } return goc.apply(window, arguments); };
+    g.__kx1 = 1; window.print = g;
+  }
+} catch (e) {}
+/* nút theo tên: chặn ở pha bắt sớm (trước nút của app) */
+function khop(t){
+  const ds = dsFn(); if (!ds.length || !t || !t.closest) return "";
+  for (let p = t; p && p.nodeType === 1; p = p.parentElement) {
+    if (p.closest && p.closest("#kx1-bt,#kx1-cn,#kx1-hop")) return "";
+    const oc = p.getAttribute("onclick");
+    if (oc) { const m = /^\s*(?:return\s+)?([\w$.]+)\s*\(/.exec(oc); if (m && ds.indexOf(m[1]) >= 0) return m[1]; }
+    const da = p.getAttribute("data-act"); if (da && ds.indexOf("{" + da + "}") >= 0) return da;
+    if (p.id && ds.indexOf("#" + p.id) >= 0) return p.id;
+  }
+  return "";
+}
+window.addEventListener("click", e => {
+  try { if (!dangTat("fn")) return; const k = khop(e.target); if (!k) return;
+    e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation(); hopBaoTri("fn", "Chức năng này"); } catch (x) {}
+}, true);
+function bocHam(){
+  try { dsFn().forEach(n => { if (!/^[\w$]+$/.test(n)) return; const f = window[n]; if (typeof f !== "function" || f.__kx1) return;
+    const g = function(){ if (dangTat("fn") && dsFn().indexOf(n) >= 0) { hopBaoTri("fn", "Chức năng này"); return undefined; } return f.apply(this, arguments); };
+    g.__kx1 = 1; g.__goc = f; try { window[n] = g; } catch (e) {} }); } catch (e) {}
+}
+/* ───────── buộc cập nhật ───────── */
+let _cham = Date.now();
+["pointerdown", "keydown", "touchstart", "wheel", "input"].forEach(ev => { try { window.addEventListener(ev, () => { _cham = Date.now(); }, { passive:true, capture:true }); } catch (e) {} });
+function oNhapCoChu(){
+  try { const ns = document.querySelectorAll("input,textarea");
+    for (let i = 0; i < ns.length; i++) { const el = ns[i]; if (el.offsetParent === null) continue; const t = (el.type || "").toLowerCase();
+      if (["hidden", "checkbox", "radio", "button", "submit", "range", "file", "password"].indexOf(t) >= 0) continue;
+      if (el.value && String(el.value).trim() !== "") return true; } } catch (e) {}
+  return false;
+}
+const appBan = () => Date.now() - _cham < 15000 || oNhapCoChu();
+function banMin(){ const a = CH.min, b = RI.min; if (!a) return b; if (!b) return a; return banCuHon(a, b) ? b : a; }
+const canCapNhat = () => { const m = banMin(); return !!(coNguoi && m && banCuHon(banApp(), m)); };
+function taiLai(){
+  let xong = false; const di = () => { if (xong) return; xong = true; try { location.reload(); } catch (e) {} };
+  try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(r => { try { if (r) r.update(); } catch (e) {} }).catch(() => {}); } catch (e) {}
+  try { fetch(location.href.split("#")[0], { cache:"reload", credentials:"same-origin" }).then(di, di); } catch (e) { di(); }
+  setTimeout(di, 4000);
+}
+let _cnHen = null;
+function xetCapNhat(){
+  try {
+    if (!canCapNhat()) { const e = document.getElementById("kx1-cn"); if (e) e.remove(); return; }
+    if (document.getElementById("kx1-cn") || _cnHen) return;
+    const o = LS(K_CN); if (o.tam && Date.now() < Number(o.tam)) return;
+    if (navigator.onLine === false) return;
+    if (appBan()) { _cnHen = setTimeout(() => { _cnHen = null; xetCapNhat(); }, 5000); return; }
+    hienCapNhat();
+  } catch (e) {}
+}
+function hienCapNhat(){
+  css();
+  const m = banMin(), ban = banApp(); let o = LS(K_CN); if (o.min !== m) { o = { min:m, n:0, t:0 }; LSet(K_CN, o); }
+  const het = (Number(o.n) || 0) >= 2 && Date.now() - (Number(o.t) || 0) < 30 * 60e3;
+  const d = document.createElement("div"); d.id = "kx1-cn"; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-modal", "true");
+  d.innerHTML = '<div class="c"><h4>⬆️ Cần cập nhật bản mới</h4><p>' + (het
+      ? "Máy này chưa tải được bản mới (đang chạy " + esc(ban) + "). Bạn kiểm tra mạng rồi bấm Thử lại. Cần dùng gấp thì bấm “Dùng tạm 30 phút”."
+      : "Bản " + esc(KX.ten) + " trên máy này (" + esc(ban) + ") đã cũ — chủ phần mềm cần bạn cập nhật để tránh lỗi. Chỉ mất vài giây, dữ liệu vẫn còn nguyên.") + "</p>"
+    + '<button type="button" class="kx1-b" data-q="cn">' + (het ? "🔄 Thử lại" : "⬆️ Cập nhật ngay") + "</button>"
+    + (het ? '<button type="button" class="kx1-b phu" data-q="tam">Dùng tạm 30 phút</button>' : "") + "</div>";
+  d.addEventListener("click", e => {
+    const b = e.target && e.target.closest ? e.target.closest("[data-q]") : null; if (!b) return;
+    if (b.getAttribute("data-q") === "tam") { const x = LS(K_CN); x.tam = Date.now() + 30 * 60e3; LSet(K_CN, x); d.remove(); return; }
+    b.disabled = true; b.textContent = "Đang tải bản mới…";
+    const y = LS(K_CN); if (Date.now() - (Number(y.t) || 0) > 30 * 60e3) y.n = 0; y.n = (Number(y.n) || 0) + 1; y.t = Date.now(); y.min = m; LSet(K_CN, y);
+    taiLai();
+  }, false);
+  (document.body || document.documentElement).appendChild(d);
+}
+function apDung(){ try { veBaoTri(); } catch (e) {} try { if (dangTat("fn")) bocHam(); } catch (e) {} try { xetCapNhat(); } catch (e) {} }
+API.apDung = apDung;
+setInterval(() => { try { if (dangTat("fn")) bocHam(); xetCapNhat(); } catch (e) {} }, 20000);
+/* ───────── nghe máy chủ ───────── */
+function appChinh(){ try { return getApps().find(a => a && a.name === KX.fbTen && a.options && a.options.projectId === PROJ) || null; } catch (e) { return null; } }
+const cho = ms => new Promise(r => setTimeout(r, ms));
+(async function khoiDong(){
+  let fa = null;
+  for (let i = 0; i < 450 && !fa; i++) { fa = appChinh(); if (!fa) await cho(400); }
+  if (!fa) { API.boQua = "không thấy app Firebase"; return; }
+  let auth, db; try { auth = getAuth(fa); db = getFirestore(fa); } catch (e) { API.boQua = "lỗi Firebase"; return; }
+  let huy = [];
+  const bo = () => { huy.forEach(f => { try { f(); } catch (e) {} }); huy = []; };
+  onAuthStateChanged(auth, u => {
+    try {
+      bo(); CH = { tat:{}, min:"" }; RI = { tat:{}, min:"" };
+      if (!u || u.isAnonymous || !u.email) { coNguoi = false; laChu = false; apDung(); return; }
+      coNguoi = true; laChu = String(u.email || "").toLowerCase() === CHU;
+      try { huy.push(onSnapshot(doc(db, "billing", "config"), s => { CH = layApp(s && s.exists() ? (s.data() || {}) : {}); apDung(); }, () => {})); } catch (e) {}
+      try { huy.push(onSnapshot(doc(db, "accounts", u.uid), s => { const x = s && s.exists() ? (s.data() || {}) : {}; RI = layApp(x.remote && typeof x.remote === "object" ? x.remote : {}); apDung(); }, () => {})); } catch (e) {}
+      apDung();
+    } catch (e) {}
+  });
+})();
+} catch (e) { try { console.warn("[KX1] khối tắt khẩn cấp lỗi khởi động — app vẫn chạy bình thường", e); } catch (_) {} }
+})();
+</script>
+<!-- ═══════════ HẾT [KX1] ═══════════ -->
 <!-- ═══════════════ BẮT ĐẦU: [MT1] 🧮 MÁY TÍNH GẮN VÀO Ô SỐ — TrọSafe · chạm ô số là hiện máy tính, chạm lần nữa là bàn phím số (drop-in · namespace mtb-) ═══════════════
      VÌ SAO CÓ KHỐI NÀY
        MINH TRÍ (10/12/2026): "Mình muốn tất cả các app đang sử dụng của mình đều có kèm theo máy tính bỏ túi để cho thuận tiện công việc làm".
