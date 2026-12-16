@@ -2622,7 +2622,7 @@ window.ovPrintBrowser=ovPrintBrowser;
 /* ⚙️ CẤU HÌNH BÁN HÀNG — chủ phần mềm chỉnh tại đây */
 const ADMIN_EMAIL = 'cuahangminhtri1@gmail.com';   // email admin (chủ phần mềm)
 let   TRIAL_DAYS  = 14;                            // số ngày dùng thử miễn phí — [BV5] = billing/info.ngayThu do app Quản Trị đặt (trống ⇒ 14)
-const APP_VER = "2026-12-16-TS38";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
+const APP_VER = "2026-12-17-TS39";   /* [BV5] số bản — app Quản Trị (Trạm phát hành) đọc dòng này */
 const RENEW_PRICE = 50000;                         // giá mặc định 1 tháng (đồng) — admin đổi được
 let   BILLING     = null;                           // nạp từ billing/info nếu admin đã cấu hình
 
@@ -2896,7 +2896,8 @@ async function doLogin(){ const email=authEmail(),pass=authPass();
   if(!email||!pass){ authErr('Nhập email và mật khẩu.'); return; }
   authErr(''); const btn=$('#btn-login'); if(btn){btn.disabled=true;btn.textContent='Đang đăng nhập…';}
   try{ await F().signIn(F().auth,email,pass); }
-  catch(e){ authErr(loginErrMsg(e)); }
+  catch(e){ if(e&&e.code==='auth/multi-factor-auth-required'&&window.ma2LopVao){ if(await window.ma2LopVao(e,F().auth,'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js'))return; authErr('Chưa nhập mã 2 lớp — bấm Đăng nhập để thử lại.'); return; }   /* [2LOP] */
+    authErr(loginErrMsg(e)); }
   finally{ if(btn){btn.disabled=false;btn.textContent='Đăng nhập';} }
 }
 async function doSignup(){ const email=authEmail(),pass=authPass();
@@ -3469,7 +3470,7 @@ window.FB = { app:fbApp, auth, db,
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const APP_ID = "tro", APP_VERSION = "2026-12-16-TS38";
+const APP_ID = "tro", APP_VERSION = "2026-12-17-TS39";
 const FB = { apiKey:"AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k", authDomain:"so-no-cc57a.firebaseapp.com",
   projectId:"so-no-cc57a", storageBucket:"so-no-cc57a.firebasestorage.app",
   messagingSenderId:"571694791559", appId:"1:571694791559:web:8e409728a520e2d370b122" };
@@ -4910,7 +4911,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-16-TS38", ver:"GTT3" };
+const GT = { app:"tro", fbTen:"tro", buildMac:"2026-12-17-TS39", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
@@ -5489,7 +5490,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const KX = { app:"tro", fbTen:"tro", ten:"TrọSafe", buildMac:"2026-12-16-TS38", ver:"KX1" };
+const KX = { app:"tro", fbTen:"tro", ten:"TrọSafe", buildMac:"2026-12-17-TS39", ver:"KX1" };
 if (window.__KX1__) return;
 const API = window.__KX1__ = { ver: KX.ver, app: KX.app };
 const PROJ = "so-no-cc57a", CHU = "cuahangminhtri1@gmail.com", HOT = "0977823979", K_CN = "kx1_cn_" + KX.app;
@@ -6935,5 +6936,80 @@ try{
 })();
 </script>
 <!-- ═══════════════ HẾT: [MT1] 🧮 MÁY TÍNH GẮN VÀO Ô SỐ — TrọSafe ═══════════════ -->
+<!-- ═══════════════ [2LOP] BƯỚC NHẬP MÃ 2 LỚP KHI ĐĂNG NHẬP (17/12/2026) ═══════════════
+     Tài khoản quản trị đã bật mã 2 lớp (mã 6 số từ app xác thực, vd Google Authenticator). Khi đăng nhập
+     bằng email + mật khẩu của tài khoản đó, Firebase trả lỗi auth/multi-factor-auth-required. Trước đây app
+     báo nhầm "sai mật khẩu"; nay hiện một ô nhập mã 6 số, mã đúng thì vào như thường.
+     · Tài khoản thường (khách thuê) KHÔNG bao giờ thấy ô này — luồng đăng nhập cũ giữ nguyên.
+     · window.ma2LopVao(loi, auth, diaChiAuth) → Promise<true|false>: true = đã vào, false = huỷ / hết hạn / lỗi.
+     · Hàm Firebase lấy bằng import động ĐÚNG địa chỉ firebase-auth.js mà app đang dùng ⇒ dùng chung đối tượng auth.
+     · Không đổi Rules, không ghi gì lên máy chủ. Khối này lỗi gì thì app chạy y như cũ (chỉ thiếu bước mã). -->
+<script>
+(function(){
+  if (window.ma2LopVao) return;
+  var ID = 'ma2lop-o';
+  function tao(tag, css, html){ var e = document.createElement(tag); if (css) e.style.cssText = css; if (html != null) e.innerHTML = html; return e; }
+  function loiChu(e){
+    var m = String((e && (e.code || e.message)) || '');
+    if (/invalid-verification-code|invalid-code|code-expired/i.test(m)) return 'Mã 6 số sai hoặc đã đổi — đợi mã mới trong app xác thực rồi gõ lại.';
+    if (/too-many/i.test(m)) return 'Thử sai nhiều lần — đợi vài phút rồi thử lại.';
+    if (/network/i.test(m)) return 'Không có mạng — nối mạng rồi bấm Xác nhận lại.';
+    return 'Chưa xác nhận được mã (' + (m || 'lỗi') + ').';
+  }
+  window.ma2LopVao = function(loi, auth, diaChiAuth){
+    return new Promise(function(xong){
+      var daXong = false;
+      function ket(kq){ if (daXong) return; daXong = true; try{ var c = document.getElementById(ID); if (c) c.parentNode.removeChild(c); }catch(_){} xong(kq); }
+      import(diaChiAuth).then(function(FA){
+        var rs = FA.getMultiFactorResolver(auth, loi);
+        var goi = null, ds = (rs && rs.hints) || [];
+        for (var i = 0; i < ds.length; i++) if (ds[i] && ds[i].factorId === FA.TotpMultiFactorGenerator.FACTOR_ID){ goi = ds[i]; break; }
+        if (!goi){ alert('Tài khoản này bật xác minh 2 lớp kiểu khác (không phải app xác thực). Hãy đăng nhập ở app Quản Trị.'); return ket(false); }
+        var cu = document.getElementById(ID); if (cu) cu.parentNode.removeChild(cu);
+        var nen = tao('div', 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif');
+        nen.id = ID;
+        var hop = tao('div', 'background:#fff;color:#1b1b1b;border-radius:14px;max-width:360px;width:100%;padding:18px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35)');
+        hop.appendChild(tao('div', 'font-weight:700;font-size:17px;margin-bottom:8px', '🔐 Nhập mã 2 lớp'));
+        var ten = goi.displayName ? ' (<b>' + String(goi.displayName).replace(/[<>&"]/g, '') + '</b>)' : '';
+        hop.appendChild(tao('div', 'font-size:14px;line-height:1.45;margin-bottom:12px', 'Tài khoản này đã bật mã 2 lớp. Mở app xác thực trên điện thoại' + ten + ', gõ <b>mã 6 số</b> đang hiện.'));
+        var o = tao('input', 'width:100%;box-sizing:border-box;font-size:24px;letter-spacing:6px;text-align:center;padding:10px;border:1.5px solid #bbb;border-radius:10px;color:#111;background:#fff');
+        o.setAttribute('inputmode', 'numeric'); o.setAttribute('autocomplete', 'one-time-code'); o.setAttribute('maxlength', '6'); o.setAttribute('pattern', '[0-9]*');
+        hop.appendChild(o);
+        var bao = tao('div', 'min-height:18px;font-size:13px;color:#c0392b;margin:8px 0 4px');
+        hop.appendChild(bao);
+        var nOk = tao('button', 'width:100%;padding:12px;font-size:16px;font-weight:700;border:0;border-radius:10px;background:#1565c0;color:#fff;cursor:pointer', 'Xác nhận');
+        nOk.type = 'button';
+        var nHuy = tao('button', 'width:100%;padding:10px;margin-top:8px;font-size:15px;border:1px solid #bbb;border-radius:10px;background:#fff;color:#333;cursor:pointer', 'Huỷ');
+        nHuy.type = 'button';
+        hop.appendChild(nOk); hop.appendChild(nHuy); nen.appendChild(hop); document.body.appendChild(nen);
+        var dang = false;
+        function xacNhan(){
+          if (dang) return;
+          var ma = String(o.value || '').replace(/\D/g, '');
+          if (ma.length !== 6){ bao.textContent = 'Mã gồm đúng 6 chữ số.'; return; }
+          dang = true; nOk.disabled = true; nOk.textContent = 'Đang kiểm…'; bao.textContent = '';
+          rs.resolveSignIn(FA.TotpMultiFactorGenerator.assertionForSignIn(goi.uid, ma)).then(function(){ ket(true); }, function(e){
+            dang = false; nOk.disabled = false; nOk.textContent = 'Xác nhận';
+            if (/missing-multi-factor-session|multi-factor-info-not-found|session-expired|expired-action/i.test(String((e && e.code) || ''))){
+              alert('Để quá lâu chưa nhập mã — bấm Đăng nhập lại từ đầu.'); return ket(false);
+            }
+            bao.textContent = loiChu(e); try{ o.select(); }catch(_){}
+          });
+        }
+        nOk.onclick = xacNhan;
+        o.onkeydown = function(e){ if (e.key === 'Enter') xacNhan(); };
+        o.oninput = function(){ var v = String(o.value || '').replace(/\D/g, '').slice(0, 6); if (o.value !== v) o.value = v; if (v.length === 6) xacNhan(); };
+        nHuy.onclick = function(){ ket(false); };
+        setTimeout(function(){ try{ o.focus(); }catch(_){} }, 40);
+      }).catch(function(e){
+        try{ console.warn('[2LOP] không mở được bước mã 2 lớp:', e); }catch(_){}
+        alert('Không mở được bước nhập mã 2 lớp — kiểm tra mạng rồi đăng nhập lại.');
+        ket(false);
+      });
+    });
+  };
+})();
+</script>
+<!-- ═══════════════ HẾT [2LOP] ═══════════════ -->
 </body>
 </html>
