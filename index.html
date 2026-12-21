@@ -7241,5 +7241,133 @@ try{
   window.DT1 = { dem:dem, gui:gui, tenNut:tenNut, _kho:function(){ return doc_(); } };
 })();
 </script>
+<script>window.XTK_CAI={app:'tro',ten:'TrọSafe'};</script>
+<!-- ═══ [XTK2] 🗑️ KHÁCH TỰ XOÁ TÀI KHOẢN — khối dùng chung (app ngoài Sổ Nợ · Quản Trị xoá dữ liệu sau) ═══ -->
+<script>
+/* Google Play / App Store bắt buộc: đăng ký được thì phải tự xoá được tài khoản.
+   LỐI VÀO: chữ nhỏ "🗑️ Xoá tài khoản" ngay dưới mọi nút "Đăng xuất" của app · link ...?xoatk=1 (dán vào mục "URL xoá tài khoản" của Google Play).
+   CÁCH CHẠY: gõ chữ XOA + mật khẩu ⇒ đăng nhập lại trên PHIÊN PHỤ (bộ nhớ tạm, không đụng phiên chính) để chắc đúng chủ
+   ⇒ ghi đơn xoa_tk/{uid} (Quản Trị thấy, xoá hẳn dữ liệu các app) ⇒ xoá tài khoản đăng nhập ⇒ đăng xuất máy này, tải lại trang.
+   Tài khoản quản trị không có nút. Lỗi gì (sai mật khẩu, mất mạng, máy chủ chưa mở) ⇒ báo, CHƯA xoá gì. Khối thêm riêng, không sửa dòng cũ. */
+(function(){
+  if(window.XTK2) return;
+  var CAI = window.XTK_CAI || {}, APP = String(CAI.app || ''), TEN = String(CAI.ten || 'app');
+  if(!/^[a-z]{2,8}$/.test(APP)) return;
+  var VER = CAI.ver || (window.MG_CAI && window.MG_CAI.ver) || '10.12.0', BASE = 'https://www.gstatic.com/firebasejs/' + VER + '/';
+  var ADMIN = 'cuahangminhtri1@gmail.com', ID = 'xtk2-hop';
+  var S = { m:null, mP:null, busy:false };
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function nap(){
+    if(S.m) return Promise.resolve(S.m);
+    if(!S.mP) S.mP = Promise.all([import(BASE + 'firebase-app.js'), import(BASE + 'firebase-auth.js'), import(BASE + 'firebase-firestore.js')])
+      .then(function(a){ S.m = { A:a[0], U:a[1], F:a[2] }; return S.m; }, function(e){ S.mP = null; throw e; });
+    return S.mP;
+  }
+  function nguoiHienTai(){ try{ var m = S.m; if(!m) return null; var u = m.U.getAuth(m.A.getApp()).currentUser; return (u && !u.isAnonymous) ? u : null; }catch(e){ return null; } }
+  function chuanXN(s){ s = String(s || ''); try{ s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }catch(e){} return s.replace(/[đĐ]/g, 'd').replace(/\s+/g, '').toUpperCase(); }
+  var CSS = '#xtk2-hop{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;font-family:inherit}'
+    + '#xtk2-hop .h{background:#fff;color:#1f2937;width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));font-size:16px;line-height:1.5}'
+    + '@media(min-width:600px){#xtk2-hop{align-items:center}#xtk2-hop .h{border-radius:16px}}'
+    + '#xtk2-hop h2{margin:0 0 8px;color:#b42318;font-size:1.25em}'
+    + '#xtk2-hop .c{background:#fdecea;border:1.5px solid #f5b7b1;border-radius:10px;padding:10px 12px;font-size:.92em;color:#7a1f16}'
+    + '#xtk2-hop .c ul{margin:6px 0 2px;padding-left:18px}'
+    + '#xtk2-hop label{display:block;font-weight:700;margin:12px 0 4px;font-size:.95em}'
+    + '#xtk2-hop input,#xtk2-hop textarea{width:100%;box-sizing:border-box;font-size:17px;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-family:inherit}'
+    + '#xtk2-hop .xn{text-transform:uppercase;letter-spacing:2px;font-weight:800}'
+    + '#xtk2-hop .kq{margin-top:10px;border-radius:8px;padding:9px 11px;font-size:.92em;display:none}'
+    + '#xtk2-hop .kq.loi{display:block;background:#fdecea;color:#912018}#xtk2-hop .kq.dang{display:block;background:#f3f4f6}#xtk2-hop .kq.ok{display:block;background:#e8f5ee;color:#0f5132}'
+    + '#xtk2-hop .n{display:flex;flex-direction:column;gap:8px;margin-top:14px}'
+    + '#xtk2-hop .n button{width:100%;padding:13px;border-radius:10px;font-size:1em;font-weight:800;cursor:pointer;border:1.5px solid #cbd5e1;background:#fff;color:#1f2937}'
+    + '#xtk2-hop .n .x{background:#c0392b;border-color:#c0392b;color:#fff}#xtk2-hop .n .x:disabled{background:#e8a59d;border-color:#e8a59d}'
+    + '.xtk2-lk{display:block;margin:6px auto 0;background:none;border:none;color:#9b2c2c;text-decoration:underline;font-size:.85em;padding:8px;cursor:pointer}';
+  function dong(){ var h = document.getElementById(ID); if(h) h.remove(); S.busy = false; }
+  function bao(lop, t){ var el = document.querySelector('#' + ID + ' .kq'); if(el){ el.className = 'kq ' + lop; el.innerHTML = t; } }
+  function mo(){
+    if(document.getElementById(ID)) return;
+    if(!document.getElementById('xtk2-css')){ var st = document.createElement('style'); st.id = 'xtk2-css'; st.textContent = CSS; document.head.appendChild(st); }
+    var u = nguoiHienTai(), mail = u ? String(u.email || '') : '';
+    if(mail.toLowerCase() === ADMIN){ alert('Tài khoản quản trị không xoá ở đây.'); return; }
+    var w = document.createElement('div'); w.id = ID;
+    w.innerHTML = '<div class="h" role="dialog" aria-modal="true" aria-label="Xoá tài khoản">'
+      + '<h2>🗑️ Xoá tài khoản</h2>'
+      + '<div class="c"><b>Xoá là mất hẳn, không lấy lại được:</b><ul>'
+      + '<li>Tài khoản đăng nhập này. Tài khoản dùng chung mọi app của chủ phần mềm, xoá rồi thì <b>không đăng nhập được app nào nữa</b> (kể cả gói còn hạn).</li>'
+      + '<li>Dữ liệu của bạn trên máy chủ (' + esc(TEN) + ' và các app khác) — chủ phần mềm xoá hẳn trong vòng 30 ngày.</li></ul>'
+      + 'Chủ phần mềm chỉ giữ giấy tờ tiền bạn đã trả (để đối chiếu). Còn muốn dùng thì bấm <b>Huỷ</b>.</div>'
+      + '<label for="xtk2-mail">Email tài khoản</label><input id="xtk2-mail" type="email" autocomplete="username" value="' + esc(mail) + '"' + (mail ? ' readonly' : '') + '>'
+      + '<label for="xtk2-mk">Mật khẩu</label><input id="xtk2-mk" type="password" autocomplete="current-password">'
+      + '<label for="xtk2-ly">Vì sao bạn xoá? (không bắt buộc)</label><textarea id="xtk2-ly" rows="2" maxlength="300"></textarea>'
+      + '<label for="xtk2-xn">Gõ chữ XOA để xác nhận</label><input id="xtk2-xn" class="xn" autocomplete="off" maxlength="6">'
+      + '<div class="kq"></div>'
+      + '<div class="n"><button type="button" class="x" data-xtk2="xoa">🗑️ Xoá vĩnh viễn</button><button type="button" data-xtk2="huy">Huỷ</button></div></div>';
+    document.body.appendChild(w);
+    w.addEventListener('click', function(e){ if(e.target === w && !S.busy) dong(); });
+    w.querySelector('[data-xtk2="huy"]').onclick = function(){ if(!S.busy) dong(); };
+    w.querySelector('[data-xtk2="xoa"]').onclick = function(){ xoa(); };
+  }
+  function loiChu(e){
+    var c = String((e && (e.code || e.message)) || '');
+    if(/wrong-password|invalid-credential|invalid-login|user-not-found|invalid-email/.test(c)) return 'Email hoặc mật khẩu chưa đúng. Chưa có gì bị xoá.';
+    if(/too-many-requests/.test(c)) return 'Gõ sai nhiều lần, máy chủ tạm khoá. Đợi vài phút rồi thử lại. Chưa có gì bị xoá.';
+    if(/network|offline|unavailable/.test(c) || navigator.onLine === false) return 'Không có mạng. Bật Wi-Fi / 4G rồi thử lại. Chưa có gì bị xoá.';
+    if(/permission/.test(c)) return 'Máy chủ chưa mở phần xoá tài khoản. Bạn báo chủ phần mềm giúp. Chưa có gì bị xoá.';
+    if(/multi-factor/.test(c)) return 'Tài khoản có bảo vệ 2 lớp — bạn nhờ chủ phần mềm xoá giúp. Chưa có gì bị xoá.';
+    return 'Chưa xoá được (' + esc(c || 'lỗi lạ') + '). Chưa có gì bị xoá.';
+  }
+  function xoa(){
+    if(S.busy) return;
+    var h = document.getElementById(ID); if(!h) return;
+    var mail = String(h.querySelector('#xtk2-mail').value || '').trim(), mk = String(h.querySelector('#xtk2-mk').value || ''),
+        ly = String(h.querySelector('#xtk2-ly').value || '').replace(/\s+/g, ' ').trim().slice(0, 300), xn = chuanXN(h.querySelector('#xtk2-xn').value);
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return bao('loi', 'Bạn gõ email tài khoản.');
+    if(mail.toLowerCase() === ADMIN) return bao('loi', 'Tài khoản quản trị không xoá ở đây.');
+    if(!mk) return bao('loi', 'Bạn gõ mật khẩu.');
+    if(xn !== 'XOA') return bao('loi', 'Bạn gõ đúng chữ XOA vào ô cuối để xác nhận.');
+    S.busy = true; var nut = h.querySelector('[data-xtk2="xoa"]'), huy = h.querySelector('[data-xtk2="huy"]'); nut.disabled = true; huy.disabled = true;
+    bao('dang', 'Đang kiểm tra mật khẩu…');
+    var phu = null, xong = false;
+    nap().then(function(m){
+      var goc = m.A.getApp();
+      phu = m.A.initializeApp(goc.options, 'xtk2-' + Date.now());
+      var au = m.U.initializeAuth(phu, { persistence: m.U.inMemoryPersistence });
+      return m.U.signInWithEmailAndPassword(au, mail, mk).then(function(cr){
+        var u = cr.user;
+        bao('dang', 'Đang ghi đơn xoá…');
+        var F = m.F, db = F.getFirestore(phu);
+        return F.setDoc(F.doc(db, 'xoa_tk', u.uid), { uid:u.uid, email:String(u.email || mail).toLowerCase(), app:APP, at:F.serverTimestamp(), lyDo:ly })
+          .then(function(){ bao('dang', 'Đang xoá tài khoản…'); return u.delete(); })
+          .then(function(){ xong = true; });
+      });
+    }).then(function(){
+      bao('ok', '✅ Đã xoá tài khoản. Dữ liệu của bạn trên máy chủ sẽ được xoá hẳn trong vòng 30 ngày. Cảm ơn bạn đã dùng ' + esc(TEN) + '.');
+      try{ var m = S.m; m.U.signOut(m.U.getAuth(m.A.getApp())); }catch(e){}
+      setTimeout(function(){ try{ var u = new URL(location.href); u.searchParams.delete('xoatk'); location.replace(u.toString()); }catch(e){ location.reload(); } }, 4000);
+    }, function(e){
+      console.warn('[XTK2]', e && (e.code || e.message));
+      bao('loi', loiChu(e)); S.busy = false; nut.disabled = false; huy.disabled = false;
+    }).then(function(){ try{ if(phu && S.m) S.m.A.deleteApp(phu); }catch(e){} });
+  }
+  /* chữ nhỏ dưới mọi nút Đăng xuất (app vẽ lại thì gắn lại) */
+  function gan(){
+    try{
+      var u = nguoiHienTai(); if(!u || String(u.email || '').toLowerCase() === ADMIN) return;
+      var ds = document.querySelectorAll('button, a, [role="button"]');
+      for(var i = 0; i < ds.length; i++){
+        var b = ds[i]; if(b.closest('#' + ID) || b.classList.contains('xtk2-lk')) continue;
+        var t = String(b.textContent || '').replace(/\s+/g, ' ').trim();
+        if(!/Đăng xuất/.test(t) || t.length > 80) continue;
+        var sau = b.nextElementSibling; if(sau && sau.classList && sau.classList.contains('xtk2-lk')) continue;
+        if(!document.getElementById('xtk2-css')){ var st = document.createElement('style'); st.id = 'xtk2-css'; st.textContent = CSS; document.head.appendChild(st); }
+        var k = document.createElement('button'); k.type = 'button'; k.className = 'xtk2-lk'; k.textContent = '🗑️ Xoá tài khoản';
+        k.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); mo(); });
+        b.parentNode.insertBefore(k, b.nextSibling);
+      }
+    }catch(e){}
+  }
+  nap().then(function(){ setInterval(gan, 1500); gan(); }, function(){});
+  try{ if(new URLSearchParams(location.search).get('xoatk') === '1') nap().then(function(){ setTimeout(mo, 1200); }); }catch(e){}
+  window.XTK2 = { mo:mo, gan:gan, _S:S };
+})();
+</script>
 </body>
 </html>
