@@ -7012,7 +7012,7 @@ try{
 })();
 </script>
 <!-- ═══════════════ HẾT [2LOP] ═══════════════ -->
-<script>window.MG_CAI={ver:'10.12.0'};</script>
+<script>window.MG_CAI={ver:'10.12.0',fb:'tro'};</script>
 <!-- ═══ [MG1] 🎟 MÃ GIẢM GIÁ khi gia hạn — khối dùng chung mọi app (Quản Trị tạo mã · kho ma_giam) ═══ -->
 <script>
 /* Khách gõ mã ở màn gia hạn ⇒ app đọc ĐÚNG 1 mã (ma_giam/{MÃ}, khách không liệt kê được kho mã) ⇒ hợp lệ thì ghi
@@ -7044,7 +7044,7 @@ try{
   }
   function ctx(){
     return nap().then(function(m){
-      var app = m.A.getApp(), u = m.U.getAuth(app).currentUser;
+      var app = m.A.getApp(window.MG_CAI && window.MG_CAI.fb || undefined), u = m.U.getAuth(app).currentUser;
       if(!u) throw new Error('chua-dang-nhap');
       if(S.uid && S.uid !== u.uid){ S.st = {}; S.loi = {}; S.daNap = {}; S.thuLink = {}; }
       S.uid = u.uid;
@@ -7069,11 +7069,11 @@ try{
     var toiDa = Math.floor(Number(c.toiDa) || 0); if(toiDa > 0 && Math.floor(Number(c.daDung) || 0) >= toiDa) return 'Mã này đã hết lượt dùng.';
     if(c.moiKhach1 !== false && h && c.boi && c.boi[h]) return 'Bạn đã dùng mã này một lần rồi.';
     var gt = Number(c.gt);
-    if(c.kieu === 'pt' ? !(gt >= 1 && gt <= 90) : c.kieu === 'tien' ? !(gt >= 1000) : true) return 'Mã này đang bị lỗi, bạn báo chủ phần mềm giúp.';
+    if(c.kieu === 'khong' ? false : c.kieu === 'pt' ? !(gt >= 1 && gt <= 90) : c.kieu === 'tien' ? !(gt >= 1000) : true) return 'Mã này đang bị lỗi, bạn báo chủ phần mềm giúp.';   /* [MG2] 'khong' = mã người bán, giá giữ nguyên */
     return '';
   }
   function dieuKien(c){ return { ma:c.ma, kieu:c.kieu, gt:Number(c.gt), thangMin:Math.max(1, Math.floor(Number(c.thangMin) || 1)) }; }
-  function chuGiam(st){ return st.kieu === 'pt' ? ('giảm ' + st.gt + '%') : ('giảm ' + tienVN(st.gt)); }
+  function chuGiam(st){ return st.kieu === 'khong' ? 'mã của người giới thiệu' : st.kieu === 'pt' ? ('giảm ' + st.gt + '%') : ('giảm ' + tienVN(st.gt)); }   /* [MG2] */
   function veLai(app){ try{ if(typeof S.ve[app] === 'function') S.ve[app](); }catch(e){} }
   function loiMay(e){ var c = e && (e.code || e.message) || ''; return /permission/.test(c) ? 'Máy chủ chưa mở mã giảm giá. Bạn báo chủ phần mềm giúp.' : /chua-dang-nhap/.test(c) ? 'Bạn đăng nhập trước rồi nhập mã.' : 'Chưa kiểm được mã (mạng yếu?). Bạn bấm lại.'; }
   /* đọc mã đang dùng của tài khoản (1 lần mỗi lần mở app) */
@@ -7118,10 +7118,10 @@ try{
         var khung = 'margin:10px 0;padding:10px 12px;border-radius:12px;border:1px dashed rgba(212,160,23,.75);background:rgba(212,160,23,.10);color:inherit;font-size:14px;line-height:1.5;text-align:left';
         if(st){
           return '<div class="mg1-hop" style="' + khung + '">🎟 Đang dùng mã <b>' + esc(st.ma) + '</b>: ' + esc(chuGiam(st))
-            + (st.thangMin > 1 ? ' (cho gói từ ' + st.thangMin + ' tháng)' : '') + '. Số tiền ở dưới đã trừ rồi.'
+            + (st.thangMin > 1 ? ' (cho gói từ ' + st.thangMin + ' tháng)' : '') + (st.kieu === 'khong' ? '. Giá giữ nguyên.' : '. Số tiền ở dưới đã trừ rồi.')   /* [MG2] */
             + ' <button type="button" onclick="window.MG&&MG.bo(\'' + esc(app) + '\')" style="margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;font-size:13px">Bỏ mã</button></div>';
         }
-        return '<div class="mg1-hop" style="' + khung + '"><div style="font-weight:600;margin-bottom:6px">🎟 Có mã giảm giá?</div>'
+        return '<div class="mg1-hop" style="' + khung + '"><div style="font-weight:600;margin-bottom:6px">🎟 Có mã giảm giá hoặc mã người giới thiệu?</div>'
           + '<div style="display:flex;gap:6px"><input id="mg1-o-' + esc(app) + '" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã ở đây"'
           + ' style="flex:1;min-width:0;padding:9px 10px;border-radius:9px;border:1px solid #bbb;background:#fff;color:#111;font-size:16px;text-transform:uppercase"'
           + ' onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.MG&&MG.nhap(\'' + esc(app) + '\')}">'
@@ -7213,7 +7213,7 @@ try{
     var b = doc_(); if(rong(b)) return;
     S.dangGui = true;
     nap().then(function(m){
-      var app = m.A.getApp(), u = m.U.getAuth(app).currentUser;
+      var app = m.A.getApp(window.MG_CAI && window.MG_CAI.fb || undefined), u = m.U.getAuth(app).currentUser;
       if(!u || u.isAnonymous) throw new Error('chua-dang-nhap');
       var F = m.F, n = {}, t = {};
       Object.keys(b.n).forEach(function(k){ n[k] = F.increment(b.n[k]); });
@@ -7241,6 +7241,304 @@ try{
   window.DT1 = { dem:dem, gui:gui, tenNut:tenNut, _kho:function(){ return doc_(); } };
 })();
 </script>
+<!-- ═══ [MAY1] 📱 MÁY ĐANG DÙNG TÀI KHOẢN — khối dùng chung (Quản Trị xem + chặn máy · kho may_tk) ═══ -->
+<script>
+/* Mỗi máy (trình duyệt) có 1 mã máy ngẫu nhiên giữ trong máy. Đăng nhập xong ⇒ ghi may_tk/{uid}__{app}__{mã máy}:
+   loại máy (điện thoại / máy tính), tên máy ngắn (vd "Android SM-A525F · Chrome"), ngày đầu, lần dùng cuối (tối đa 1 lần ghi / ngày).
+   Chủ phần mềm thấy tài khoản đang dùng trên bao nhiêu máy, và CHẶN được 1 máy: máy đó tự đăng xuất, đăng nhập lại cũng bị đăng xuất.
+   [MAY2] GIỚI HẠN SỐ MÁY: may_gh/{uid}__{app}.toiDa (riêng tài khoản) hoặc may_gh/_mac__{app}.toiDa (mặc định app) ⇒ chỉ N máy dùng sớm nhất
+   (còn dùng trong 30 ngày, không tính máy bị chặn) được vào; máy dư tự đăng xuất + báo gọi chủ. ĐĂNG XUẤT MỌI MÁY: may_gh/{uid}__{app}.dangXuatLuc
+   ⇒ mọi máy có từ trước lúc đó tự đăng xuất 1 lần (đăng nhập lại là dùng tiếp).
+   Không ghi tên khách của shop, tiền, chữ gõ. Tài khoản chủ phần mềm không ghi. Lỗi gì ⇒ app chạy bình thường.
+   Cấu hình dùng chung window.DT_CAI.app. Khối thêm riêng, không sửa dòng cũ. */
+(function(){
+  if(window.MAY1) return;
+  var CAI = window.DT_CAI || {}, APP = String(CAI.app || ''), VER = CAI.ver || (window.MG_CAI && window.MG_CAI.ver) || '10.12.0';
+  if(!/^[a-z]{2,8}$/.test(APP)) return;
+  var BASE = 'https://www.gstatic.com/firebasejs/' + VER + '/', ADMIN = 'cuahangminhtri1@gmail.com', HOT = '0977823979';
+  var S = { m:null, mP:null, uid:'', huy:null, huys:[], ghiNgay:'', chan:false, toi:null, ghRieng:null, ghMac:null, demLuc:0, demN:0 };
+  function nap(){
+    if(S.m) return Promise.resolve(S.m);
+    if(!S.mP) S.mP = Promise.all([import(BASE + 'firebase-app.js'), import(BASE + 'firebase-auth.js'), import(BASE + 'firebase-firestore.js')])
+      .then(function(a){ S.m = { A:a[0], U:a[1], F:a[2] }; return S.m; }, function(e){ S.mP = null; throw e; });
+    return S.mP;
+  }
+  function maMay(){
+    try{ var k = 'may1_id', v = localStorage.getItem(k); if(!v || !/^[a-z0-9]{6,24}$/.test(v)){ v = 'm' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 6); v = v.replace(/[^a-z0-9]/g, '').slice(0, 20); localStorage.setItem(k, v); } return v; }
+    catch(e){ return ''; }
+  }
+  function loai(){ var ua = navigator.userAgent || ''; return (window.innerWidth || 0) >= 900 && !/Mobi|Android|iPhone|iPad/i.test(ua) ? 'pc' : 'dt'; }
+  function tenMay(){
+    var ua = navigator.userAgent || '', os = 'Máy khác', tr = '';
+    var m = ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\)|;)/);
+    if(/Android/i.test(ua)) os = 'Android' + (m && m[1] && !/^(K|wv|Linux|U)$/.test(m[1].trim()) ? ' ' + m[1].trim() : '');
+    else if(/iPhone/.test(ua)) os = 'iPhone'; else if(/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) os = 'iPad';
+    else if(/Windows/.test(ua)) os = 'Windows'; else if(/Macintosh/.test(ua)) os = 'Mac'; else if(/CrOS/.test(ua)) os = 'Chromebook'; else if(/Linux/.test(ua)) os = 'Linux';
+    if(/Zalo/i.test(ua)) tr = 'Zalo'; else if(/FBAN|FBAV/.test(ua)) tr = 'Facebook'; else if(/coc_coc/i.test(ua)) tr = 'Cốc Cốc'; else if(/Edg\//.test(ua)) tr = 'Edge';
+    else if(/SamsungBrowser/.test(ua)) tr = 'Samsung'; else if(/CriOS|Chrome\//.test(ua)) tr = 'Chrome'; else if(/FxiOS|Firefox\//.test(ua)) tr = 'Firefox'; else if(/Safari\//.test(ua)) tr = 'Safari';
+    return (os + (tr ? ' · ' + tr : '')).slice(0, 40);
+  }
+  function daCai(){ try{ return !!((window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone === true); }catch(e){ return false; } }
+  function homNay(){ var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function ngay(v){ try{ var t = v && typeof v.toMillis === 'function' ? v.toMillis() : 0; if(!t) return ''; var d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }catch(e){ return ''; } }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function baoKhung(id, tieu, noi){
+    try{
+      if(document.getElementById(id)) return;
+      var w = document.createElement('div'); w.id = id;
+      w.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+      w.innerHTML = '<div style="background:#fff;color:#222;max-width:420px;width:100%;border-radius:16px;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+        + '<div style="font-size:18px;font-weight:700;margin-bottom:8px">' + tieu + '</div>' + noi
+        + '<button type="button" style="margin-top:14px;width:100%;padding:12px;border:0;border-radius:12px;background:#1f6f5c;color:#fff;font:inherit;font-weight:600">Đã hiểu</button></div>';
+      w.querySelector('button').addEventListener('click', function(){ w.remove(); });
+      (document.body || document.documentElement).appendChild(w);
+    }catch(e){}
+  }
+  function baoChan(email){
+    baoKhung('may1-chan', '🔒 Máy này đã bị chặn', '<div>Chủ phần mềm đã chặn máy này dùng tài khoản <b>' + esc(email || '') + '</b>, nên máy đã đăng xuất.</div>'
+      + '<div style="margin-top:8px">Nếu đây là máy của bạn, gọi <b>' + HOT + '</b> để được mở lại.</div>');
+  }
+  function baoDu(email, n){
+    baoKhung('may1-du', '📱 Gói đã dùng đủ ' + n + ' máy', '<div>Tài khoản <b>' + esc(email || '') + '</b> chỉ được dùng trên <b>' + n + ' máy</b>, và đã có đủ ' + n + ' máy đang dùng, nên máy này đã đăng xuất.</div>'
+      + '<div style="margin-top:8px">Muốn đổi máy hoặc thêm máy, gọi <b>' + HOT + '</b>.</div>');
+  }
+  function baoDX(email){
+    baoKhung('may1-dx', '🔑 Mời đăng nhập lại', '<div>Chủ phần mềm vừa đăng xuất tài khoản <b>' + esc(email || '') + '</b> khỏi mọi máy (vd khi bạn báo mất điện thoại). Bạn đăng nhập lại bằng mật khẩu là dùng tiếp, dữ liệu không mất.</div>');
+  }
+  function ms(v){ try{ return v && typeof v.toMillis === 'function' ? v.toMillis() : 0; }catch(e){ return 0; } }
+  function appGoc(m){ return m.A.getApp(window.MG_CAI && window.MG_CAI.fb || undefined); }
+  function raNgoai(m, u, hien){
+    S.chan = true; var em = u.email;
+    huyHet();
+    m.U.signOut(m.U.getAuth(appGoc(m))).catch(function(){}).then(function(){ S.uid = ''; S.chan = false; hien(em); });   /* S.uid rỗng ⇒ đăng nhập lại là xét lại */
+  }
+  function huyHet(){ (S.huys || []).forEach(function(h){ try{ h(); }catch(e){} }); S.huys = []; S.huy = null; }
+  /* giới hạn số máy (may_gh: riêng tài khoản > mặc định của app; 0 / trống = không giới hạn) + đăng xuất mọi máy */
+  function xetGioiHan(m, u){
+    try{
+      if(S.uid !== u.uid || !S.toi || !S.toi.dau) return;
+      var r = S.ghRieng || {}, mac = S.ghMac || {};
+      var n = Number(r.toiDa > 0 ? r.toiDa : (r.toiDa === 0 ? 0 : (mac.toiDa > 0 ? mac.toiDa : 0))) || 0;
+      /* đăng xuất mọi máy: máy có từ TRƯỚC lúc chủ bấm ⇒ ra ngoài 1 lần */
+      var dx = ms(r.dangXuatLuc), k = 'may1_dx_' + u.uid + '_' + APP, daLam = 0;
+      try{ daLam = Number(localStorage.getItem(k)) || 0; }catch(e){}
+      if(dx && dx !== daLam){
+        try{ localStorage.setItem(k, String(dx)); }catch(e){}
+        if(ms(S.toi.dau) && ms(S.toi.dau) < dx) return raNgoai(m, u, baoDX);
+      }
+      if(!(n > 0) || S.demLuc && Date.now() - S.demLuc < 60e3 && S.demN === n) return;
+      S.demLuc = Date.now(); S.demN = n;
+      var F = m.F, db = F.getFirestore(appGoc(m));
+      F.getDocs(F.query(F.collection(db, 'may_tk'), F.where('uid', '==', u.uid), F.where('app', '==', APP))).then(function(q){
+        if(S.uid !== u.uid) return;
+        var ds = [], toi = maMay();
+        q.forEach(function(d){ var x = d.data() || {}; if(x.chan === true) return; if(x.dev !== toi && Date.now() - ms(x.cuoi) > 30 * 864e5) return; ds.push(x); });
+        ds.sort(function(a, b){ return (ms(a.dau) || 9e15) - (ms(b.dau) || 9e15) || String(a.dev).localeCompare(String(b.dev)); });
+        var duoc = ds.slice(0, n).map(function(x){ return x.dev; });
+        if(duoc.indexOf(toi) < 0) raNgoai(m, u, function(em){ baoDu(em, n); });
+      }, function(e){ console.warn('[MAY1] chưa đếm được máy:', e && (e.code || e.message)); });
+    }catch(e){}
+  }
+  function nghe(m, u){
+    var F = m.F, db = F.getFirestore(appGoc(m)), dev = maMay(); if(!dev) return;
+    var ref = F.doc(db, 'may_tk', u.uid + '__' + APP + '__' + dev), daTao = false;
+    S.huys = []; S.toi = null; S.ghRieng = null; S.ghMac = null; S.demLuc = 0;
+    var loiDoc = function(e){ console.warn('[MAY1] chưa đọc được:', e && (e.code || e.message)); };
+    S.huy = F.onSnapshot(ref, function(s){
+      try{
+        if(S.uid !== u.uid) return;
+        var x = s.exists() ? (s.data() || {}) : null;
+        if(x && x.chan === true) return raNgoai(m, u, baoChan);
+        var nay = homNay();
+        if(!x){
+          if(daTao) return; daTao = true;
+          F.setDoc(ref, { uid:u.uid, app:APP, dev:dev, loai:loai(), ten:tenMay(), pwa:daCai(), dau:F.serverTimestamp(), cuoi:F.serverTimestamp() })
+            .then(function(){ S.ghiNgay = nay; }, function(e){ daTao = false; console.warn('[MAY1] chưa ghi được:', e && (e.code || e.message)); });
+          return;
+        }
+        if(!s.metadata.hasPendingWrites){ S.toi = x; xetGioiHan(m, u); }
+        if(ngay(x.cuoi) !== nay && S.ghiNgay !== nay && !s.metadata.hasPendingWrites){
+          S.ghiNgay = nay;
+          F.updateDoc(ref, { cuoi:F.serverTimestamp(), loai:loai(), ten:tenMay(), pwa:daCai() }).catch(function(e){ S.ghiNgay = ''; console.warn('[MAY1] chưa ghi được:', e && (e.code || e.message)); });
+        }
+      }catch(e){}
+    }, loiDoc);
+    S.huys.push(S.huy);
+    S.huys.push(F.onSnapshot(F.doc(db, 'may_gh', u.uid + '__' + APP), function(s){ if(S.uid !== u.uid) return; S.ghRieng = s.exists() ? (s.data() || {}) : {}; S.demLuc = 0; xetGioiHan(m, u); }, loiDoc));
+    S.huys.push(F.onSnapshot(F.doc(db, 'may_gh', '_mac__' + APP), function(s){ if(S.uid !== u.uid) return; S.ghMac = s.exists() ? (s.data() || {}) : {}; S.demLuc = 0; xetGioiHan(m, u); }, loiDoc));
+  }
+  function xet(){
+    var m = S.m; if(!m) return;
+    try{
+      var u = m.U.getAuth(appGoc(m)).currentUser;
+      var uid = (u && !u.isAnonymous && u.email && String(u.email).toLowerCase() !== ADMIN) ? u.uid : '';
+      if(uid === S.uid || S.chan) return;
+      huyHet();
+      S.uid = uid; S.ghiNgay = '';
+      if(uid) nghe(m, u);
+    }catch(e){}
+  }
+  nap().then(function(){ xet(); setInterval(xet, 2000); }, function(){});
+  window.MAY1 = { xet:xet, tenMay:tenMay, maMay:maMay, _S:S };
+})();
+</script>
+<!-- ═══ HẾT [MAY1] ═══ -->
+<!-- ═══ [GTK1] 💰 GIỚI THIỆU KIẾM TIỀN — khối dùng chung (Quản Trị trả hoa hồng · kho gt_ban, ma_giam) ═══ -->
+<script>
+/* Khách tự lấy link giới thiệu của riêng mình (mã GTxxxxxx, giá GIỮ NGUYÊN cho người được giới thiệu — dùng chung đường mã của [MG1]).
+   Người được giới thiệu là KHÁCH MỚI trả tiền LẦN ĐẦU ⇒ chủ phần mềm duyệt đơn là Quản Trị tính hoa hồng cho người giới thiệu.
+   Khách ghi số tài khoản ngân hàng để nhận tiền, xem mình giới thiệu mấy người, được bao nhiêu, chủ đã trả chưa (gt_ban/{uid}.tk do Quản Trị ghi).
+   Nút "💰 Giới thiệu kiếm tiền" ngay trên mọi nút Đăng xuất — CHỈ hiện khi chủ phần mềm bật chương trình (gt_cau/chung.bat).
+   Cấu hình dùng chung window.DT_CAI.app. Tài khoản chủ phần mềm không thấy nút. Lỗi gì ⇒ app chạy bình thường. Khối thêm riêng, không sửa dòng cũ. */
+(function(){
+  if(window.GTK1) return;
+  var CAI = window.DT_CAI || {}, APP = String(CAI.app || ''), VER = CAI.ver || (window.MG_CAI && window.MG_CAI.ver) || '10.12.0';
+  if(!/^[a-z]{2,8}$/.test(APP)) return;
+  var BASE = 'https://www.gstatic.com/firebasejs/' + VER + '/', ADMIN = 'cuahangminhtri1@gmail.com', HOT = '0977823979', ID = 'gtk1-hop';
+  var NH = [['970436','Vietcombank'],['970415','VietinBank'],['970418','BIDV'],['970405','Agribank'],['970422','MB Bank'],['970407','Techcombank'],['970416','ACB'],
+    ['970432','VPBank'],['970423','TPBank'],['970403','Sacombank'],['970437','HDBank'],['970441','VIB'],['970443','SHB'],['970431','Eximbank'],['970426','MSB'],
+    ['970448','OCB'],['970440','SeABank'],['970449','LPBank'],['970428','Nam A Bank'],['970409','Bac A Bank'],['khac','Ngân hàng khác']];
+  var S = { m:null, mP:null, cau:null, cauLuc:0, ban:null, uid:'', dang:false, bao:'', loi:'' };
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function tienVN(n){ try{ return Math.round(Number(n) || 0).toLocaleString('vi-VN') + 'đ'; }catch(e){ return String(n) + 'đ'; } }
+  function nap(){
+    if(S.m) return Promise.resolve(S.m);
+    if(!S.mP) S.mP = Promise.all([import(BASE + 'firebase-app.js'), import(BASE + 'firebase-auth.js'), import(BASE + 'firebase-firestore.js')])
+      .then(function(a){ S.m = { A:a[0], U:a[1], F:a[2] }; return S.m; }, function(e){ S.mP = null; throw e; });
+    return S.mP;
+  }
+  function ctx(){ var m = S.m; if(!m) return null; try{ var app = m.A.getApp(window.MG_CAI && window.MG_CAI.fb || undefined), u = m.U.getAuth(app).currentUser; if(!u || u.isAnonymous || !u.email) return null; return { F:m.F, db:m.F.getFirestore(app), u:u }; }catch(e){ return null; } }
+  function laToi(u){ return String((u && u.email) || '').toLowerCase() === ADMIN; }
+  function chuHH(c){ c = c || {}; var v = Number(c.gt) || 0; return c.kieu === 'tien' ? tienVN(v) + ' cho mỗi người' : v + '% số tiền người đó trả'; }
+  function link(ma){ try{ return location.origin + location.pathname + '?mg=' + encodeURIComponent(ma); }catch(e){ return '?mg=' + ma; } }
+  function docCau(){
+    var c = ctx(); if(!c) return Promise.resolve(null);
+    if(S.cau && Date.now() - S.cauLuc < 30 * 60e3) return Promise.resolve(S.cau);
+    return c.F.getDoc(c.F.doc(c.db, 'gt_cau', 'chung')).then(function(s){ S.cau = s.exists() ? (s.data() || {}) : { bat:false }; S.cauLuc = Date.now(); return S.cau; }, function(){ S.cau = { bat:false }; S.cauLuc = Date.now(); return S.cau; });
+  }
+  function docBan(){
+    var c = ctx(); if(!c) return Promise.resolve(null);
+    return c.F.getDoc(c.F.doc(c.db, 'gt_ban', c.u.uid)).then(function(s){ S.ban = s.exists() ? (s.data() || {}) : null; S.loi = ''; return S.ban; }, function(e){ S.loi = /permission/.test(String(e && e.code)) ? 'Máy chủ chưa mở phần này. Bạn báo chủ phần mềm giúp.' : 'Chưa tải được, thử lại sau.'; return null; });
+  }
+  function maMoi(){ var k = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = 'GT'; for(var i = 0; i < 6; i++) s += k.charAt(Math.floor(Math.random() * k.length)); return s; }
+  function layLink(){
+    var c = ctx(); if(!c || S.dang) return;
+    S.dang = true; S.bao = ''; ve();
+    var thu = function(lan){
+      var ma = maMoi(), b = c.F.writeBatch(c.db);
+      b.set(c.F.doc(c.db, 'ma_giam', ma), { kieu:'khong', gt:0, apps:[], bat:true, daDung:0, toiDa:0, moiKhach1:true, thangMin:1, chu:c.u.uid, tao:c.F.serverTimestamp(), boi:{} });
+      b.set(c.F.doc(c.db, 'gt_ban', c.u.uid), { uid:c.u.uid, email:String(c.u.email).toLowerCase(), ma:ma, tao:c.F.serverTimestamp() });
+      return b.commit().then(function(){ return ma; }, function(e){ if(lan < 2 && /permission|already/.test(String(e && (e.code || e.message)))) return docBan().then(function(x){ return x ? x.ma : thu(lan + 1); }); throw e; });
+    };
+    thu(0).then(function(){ return docBan(); }).then(function(){ S.dang = false; S.bao = 'Đã có link của bạn. Bấm Chia sẻ hoặc Chép để gửi bạn bè.'; ve(); },
+      function(e){ S.dang = false; S.loi = /permission/.test(String(e && e.code)) ? 'Chương trình đang tạm dừng hoặc máy chủ chưa mở. Bạn hỏi chủ phần mềm giúp.' : 'Chưa tạo được link, thử lại sau.'; ve(); });
+  }
+  function luuSTK(){
+    var c = ctx(); if(!c || S.dang) return;
+    var h = document.getElementById(ID); if(!h) return;
+    var nh = (h.querySelector('#gtk1-nh') || {}).value || '', so = String((h.querySelector('#gtk1-so') || {}).value || '').replace(/\s+/g, ''), ten = String((h.querySelector('#gtk1-ten') || {}).value || '').trim().toUpperCase();
+    if(!nh){ S.loi = 'Chọn ngân hàng.'; return ve(); }
+    if(!/^[0-9A-Za-z]{4,20}$/.test(so)){ S.loi = 'Số tài khoản chỉ gồm chữ số, 4 đến 20 ký tự.'; return ve(); }
+    if(ten.length < 2 || ten.length > 60){ S.loi = 'Ghi tên chủ tài khoản (như trên thẻ ngân hàng).'; return ve(); }
+    S.dang = true; S.loi = ''; ve();
+    c.F.updateDoc(c.F.doc(c.db, 'gt_ban', c.u.uid), { stk:{ nh:nh, so:so, ten:ten } }).then(function(){ return docBan(); })
+      .then(function(){ S.dang = false; S.bao = 'Đã lưu tài khoản nhận tiền.'; ve(); }, function(){ S.dang = false; S.loi = 'Chưa lưu được, thử lại sau.'; ve(); });
+  }
+  function chep(s){
+    try{ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(s).then(function(){ S.bao = 'Đã chép link.'; ve(); }, function(){ prompt('Chép link này:', s); }); return; } }catch(e){}
+    try{ prompt('Chép link này:', s); }catch(e){}
+  }
+  function chiaSe(s){
+    var ten = document.title || 'app';
+    try{ if(navigator.share){ navigator.share({ title: ten, text: 'Mình đang dùng ' + ten + ', thấy tiện lắm. Bạn thử nhé:', url: s }).catch(function(){}); return; } }catch(e){}
+    chep(s);
+  }
+  function ve(){
+    var h = document.getElementById(ID); if(!h) return;
+    var cau = S.cau || {}, b = S.ban, tk = (b && b.tk) || {}, stk = (b && b.stk) || {};
+    var x = '<div class="gtk1-t">💰 Giới thiệu kiếm tiền</div>';
+    if(cau.bat !== true) x += '<p>Chương trình giới thiệu đang tạm dừng. Bạn hỏi chủ phần mềm qua số ' + esc(HOT) + '.</p>';
+    else if(!b){
+      x += '<p>Gửi link của bạn cho bạn bè, chủ cửa hàng quen. Người đó <b>dùng app lần đầu và trả tiền</b> thì bạn được <b>' + esc(chuHH(cau)) + '</b> (chỉ tính lần trả đầu tiên của mỗi người).</p>'
+        + '<p class="gtk1-nho">Người được giới thiệu vẫn trả đúng giá. Chủ phần mềm chuyển khoản hoa hồng cho bạn hằng tháng.</p>'
+        + '<button type="button" class="gtk1-nut gtk1-chinh" data-gtk1="lay"' + (S.dang ? ' disabled' : '') + '>' + (S.dang ? 'Đang tạo…' : 'Lấy link giới thiệu của tôi') + '</button>';
+    } else {
+      var l = link(b.ma);
+      x += '<p>Bạn được <b>' + esc(chuHH(b.hhRieng && Number(b.hhRieng.gt) > 0 ? b.hhRieng : cau)) + '</b> khi người bạn giới thiệu trả tiền lần đầu.</p>'
+        + '<div class="gtk1-link">' + esc(l) + '</div>'
+        + '<div class="gtk1-hang"><button type="button" class="gtk1-nut gtk1-chinh" data-gtk1="chiase">Chia sẻ link</button><button type="button" class="gtk1-nut" data-gtk1="chep">Chép link</button></div>'
+        + '<div class="gtk1-so"><div><b>' + (Number(tk.khach) || 0) + '</b><span>người đã trả tiền</span></div><div><b>' + esc(tienVN(tk.hh)) + '</b><span>hoa hồng</span></div><div><b>' + esc(tienVN(tk.daTra)) + '</b><span>đã nhận</span></div></div>'
+        + (tk.capNhat ? '' : '<p class="gtk1-nho">Số liệu cập nhật khi chủ phần mềm duyệt đơn của người bạn giới thiệu.</p>')
+        + '<div class="gtk1-t2">Tài khoản nhận hoa hồng</div>'
+        + '<select id="gtk1-nh"><option value="">— Chọn ngân hàng —</option>' + NH.map(function(n){ return '<option value="' + n[0] + '"' + (stk.nh === n[0] ? ' selected' : '') + '>' + esc(n[1]) + '</option>'; }).join('') + '</select>'
+        + '<input id="gtk1-so" inputmode="numeric" maxlength="20" placeholder="Số tài khoản" value="' + esc(stk.so || '') + '">'
+        + '<input id="gtk1-ten" maxlength="60" placeholder="Tên chủ tài khoản (như trên thẻ)" value="' + esc(stk.ten || '') + '" style="text-transform:uppercase">'
+        + '<button type="button" class="gtk1-nut" data-gtk1="stk"' + (S.dang ? ' disabled' : '') + '>Lưu tài khoản nhận tiền</button>';
+    }
+    if(S.loi) x += '<p class="gtk1-loi">' + esc(S.loi) + '</p>';
+    if(S.bao) x += '<p class="gtk1-ok">' + esc(S.bao) + '</p>';
+    x += '<button type="button" class="gtk1-nut" data-gtk1="dong" style="margin-top:12px;width:100%">Đóng</button>';
+    h.querySelector('.gtk1-h').innerHTML = x;
+  }
+  var CSS = '#gtk1-hop{position:fixed;inset:0;z-index:2147483640;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}'
+    + '#gtk1-hop .gtk1-h{background:#fff;color:#1d2125;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 22px}'
+    + '#gtk1-hop .gtk1-t{font-size:19px;font-weight:700;margin-bottom:8px}#gtk1-hop .gtk1-t2{font-weight:700;margin:16px 0 6px}#gtk1-hop p{margin:6px 0}'
+    + '#gtk1-hop .gtk1-nho{font-size:13px;color:#5b6670}#gtk1-hop .gtk1-loi{color:#c0392b;font-weight:600}#gtk1-hop .gtk1-ok{color:#1e7a4f;font-weight:600}'
+    + '#gtk1-hop .gtk1-link{background:#f3f5f6;border-radius:10px;padding:10px;word-break:break-all;font-size:14px;margin:8px 0}'
+    + '#gtk1-hop .gtk1-hang{display:flex;gap:8px}#gtk1-hop .gtk1-hang .gtk1-nut{flex:1}'
+    + '#gtk1-hop .gtk1-nut{padding:12px 14px;border-radius:12px;border:1px solid #c9d1d6;background:#fff;color:#1d2125;font:inherit;font-weight:600;margin-top:6px}'
+    + '#gtk1-hop .gtk1-chinh{background:#1f6f5c;border-color:#1f6f5c;color:#fff;width:100%}'
+    + '#gtk1-hop select,#gtk1-hop input{display:block;width:100%;box-sizing:border-box;padding:11px 12px;margin:6px 0;border-radius:10px;border:1px solid #c9d1d6;font:inherit;background:#fff;color:#1d2125}'
+    + '#gtk1-hop .gtk1-so{display:flex;gap:8px;margin:12px 0 4px}#gtk1-hop .gtk1-so div{flex:1;background:#f3f5f6;border-radius:12px;padding:10px 6px;text-align:center}'
+    + '#gtk1-hop .gtk1-so b{display:block;font-size:17px}#gtk1-hop .gtk1-so span{font-size:12px;color:#5b6670}';
+  function mo(){
+    var c = ctx(); if(!c) return;
+    if(!document.getElementById('gtk1-css')){ var st = document.createElement('style'); st.id = 'gtk1-css'; st.textContent = CSS; document.head.appendChild(st); }
+    var h = document.getElementById(ID);
+    if(!h){ h = document.createElement('div'); h.id = ID; h.innerHTML = '<div class="gtk1-h" role="dialog" aria-modal="true" aria-label="Giới thiệu kiếm tiền"></div>'; document.body.appendChild(h);
+      h.addEventListener('click', function(e){
+        if(e.target === h) return dong();
+        var b = e.target.closest && e.target.closest('[data-gtk1]'); if(!b) return;
+        var k = b.dataset.gtk1; S.bao = ''; S.loi = '';
+        if(k === 'dong') return dong();
+        if(k === 'lay') return layLink();
+        if(k === 'stk') return luuSTK();
+        if(k === 'chep' && S.ban) return chep(link(S.ban.ma));
+        if(k === 'chiase' && S.ban) return chiaSe(link(S.ban.ma));
+      }); }
+    S.bao = ''; S.loi = ''; ve();
+    Promise.all([docCau(), docBan()]).then(ve, ve);
+  }
+  function dong(){ var h = document.getElementById(ID); if(h) h.remove(); }
+  /* nút ngay TRÊN mọi nút Đăng xuất (chỉ khi chương trình bật) */
+  function gan(){
+    try{
+      var c = ctx(); if(!c || laToi(c.u) || !S.cau || S.cau.bat !== true) return;
+      var ds = document.querySelectorAll('button, a, [role="button"]');
+      for(var i = 0; i < ds.length; i++){
+        var b = ds[i]; if(b.closest('#' + ID) || /\b(gtk1-lk|ht1-lk|xtk2-lk)\b/.test(b.className || '')) continue;
+        var t = String(b.textContent || '').replace(/\s+/g, ' ').trim();
+        if(!/Đăng xuất/.test(t) || t.length > 80) continue;
+        var truoc = b.previousElementSibling, n = 0;
+        while(truoc && n < 3 && !(truoc.classList && truoc.classList.contains('gtk1-lk'))){ truoc = truoc.previousElementSibling; n++; }
+        if(truoc && truoc.classList && truoc.classList.contains('gtk1-lk')) continue;
+        var k = document.createElement('button'); k.type = 'button'; k.className = String(b.className || '').replace(/\b(ht1-lk|xtk2-lk)\b/g, '') + ' gtk1-lk'; k.textContent = '💰 Giới thiệu kiếm tiền';
+        k.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); mo(); });
+        var dau = b.previousElementSibling && b.previousElementSibling.classList && b.previousElementSibling.classList.contains('ht1-lk') ? b.previousElementSibling : b;
+        b.parentNode.insertBefore(k, dau);
+      }
+    }catch(e){}
+  }
+  function xet(){
+    var c = ctx(), uid = c && !laToi(c.u) ? c.u.uid : '';
+    if(uid !== S.uid){ S.uid = uid; S.ban = null; S.cau = null; S.cauLuc = 0; }
+    if(uid) docCau().then(gan, function(){});
+  }
+  nap().then(function(){ setInterval(xet, 2000); xet(); }, function(){});
+  window.GTK1 = { mo:mo, gan:gan, xet:xet, _S:S };
+})();
+</script>
+<!-- ═══ HẾT [GTK1] ═══ -->
 <script>window.XTK_CAI={app:'tro',ten:'TrọSafe'};</script>
 <!-- ═══ [XTK2] 🗑️ KHÁCH TỰ XOÁ TÀI KHOẢN — khối dùng chung (app ngoài Sổ Nợ · Quản Trị xoá dữ liệu sau) ═══ -->
 <script>
@@ -7263,7 +7561,7 @@ try{
       .then(function(a){ S.m = { A:a[0], U:a[1], F:a[2] }; return S.m; }, function(e){ S.mP = null; throw e; });
     return S.mP;
   }
-  function nguoiHienTai(){ try{ var m = S.m; if(!m) return null; var u = m.U.getAuth(m.A.getApp()).currentUser; return (u && !u.isAnonymous) ? u : null; }catch(e){ return null; } }
+  function nguoiHienTai(){ try{ var m = S.m; if(!m) return null; var u = m.U.getAuth(m.A.getApp(window.MG_CAI && window.MG_CAI.fb || undefined)).currentUser; return (u && !u.isAnonymous) ? u : null; }catch(e){ return null; } }
   function chuanXN(s){ s = String(s || ''); try{ s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }catch(e){} return s.replace(/[đĐ]/g, 'd').replace(/\s+/g, '').toUpperCase(); }
   var CSS = '#xtk2-hop{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;font-family:inherit}'
     + '#xtk2-hop .h{background:#fff;color:#1f2937;width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));font-size:16px;line-height:1.5}'
@@ -7327,7 +7625,7 @@ try{
     bao('dang', 'Đang kiểm tra mật khẩu…');
     var phu = null, xong = false;
     nap().then(function(m){
-      var goc = m.A.getApp();
+      var goc = m.A.getApp(window.MG_CAI && window.MG_CAI.fb || undefined);
       phu = m.A.initializeApp(goc.options, 'xtk2-' + Date.now());
       var au = m.U.initializeAuth(phu, { persistence: m.U.inMemoryPersistence });
       return m.U.signInWithEmailAndPassword(au, mail, mk).then(function(cr){
@@ -7340,7 +7638,7 @@ try{
       });
     }).then(function(){
       bao('ok', '✅ Đã xoá tài khoản. Dữ liệu của bạn trên máy chủ sẽ được xoá hẳn trong vòng 30 ngày. Cảm ơn bạn đã dùng ' + esc(TEN) + '.');
-      try{ var m = S.m; m.U.signOut(m.U.getAuth(m.A.getApp())); }catch(e){}
+      try{ var m = S.m; m.U.signOut(m.U.getAuth(m.A.getApp(window.MG_CAI && window.MG_CAI.fb || undefined))); }catch(e){}
       setTimeout(function(){ try{ var u = new URL(location.href); u.searchParams.delete('xoatk'); location.replace(u.toString()); }catch(e){ location.reload(); } }, 4000);
     }, function(e){
       console.warn('[XTK2]', e && (e.code || e.message));
