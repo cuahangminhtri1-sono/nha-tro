@@ -7161,5 +7161,85 @@ try{
 })();
 </script>
 <!-- ═══ HẾT [MG1] ═══ -->
+<script>window.DT_CAI={app:'tro'};</script>
+<!-- ═══ [DT1] 📊 KHÁCH DÙNG APP THẾ NÀO — khối dùng chung (Quản Trị xem · kho su_dung) ═══ -->
+<script>
+/* Đếm trong máy: mỗi lần mở app + mỗi lần bấm nút CÓ HÌNH ở đầu (vd "🧾 Hoá đơn", "➕ Thêm hàng").
+   Chỉ giữ tên nút (bỏ hết chữ số), KHÔNG ghi tên khách của shop, số tiền, chữ gõ vào ô.
+   Gom lại, khoảng 10 phút / lúc rời app mới gửi 1 lần lên su_dung/{uid}__{app} (cộng dồn).
+   Lỗi gì (mất mạng, máy chủ chưa mở) ⇒ giữ trong máy gửi sau, app chạy bình thường. Khối thêm riêng, không sửa dòng cũ. */
+(function(){
+  if(window.DT1) return;
+  var CAI = window.DT_CAI || {}, APP = String(CAI.app || ''), VER = CAI.ver || (window.MG_CAI && window.MG_CAI.ver) || '10.12.0';
+  if(!/^[a-z]{2,8}$/.test(APP)) return;
+  var BASE = 'https://www.gstatic.com/firebasejs/' + VER + '/';
+  var KHO = 'dt1_' + APP, MAX_NUT = 60, GAP = 10 * 60e3, GAP_AN = 2 * 60e3;
+  var S = { m:null, mP:null, uid:'', guiLuc:0, dangGui:false, anLuc:0 };
+  var RE_HINH = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/u, RE_NGUOI = /^(?:👤|👥|🧑|👨|👩|🙍|🙋|🧔|👦|👧|👴|👵)/u;
+  function ngayNay(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function doc_(){ try{ var b = JSON.parse(localStorage.getItem(KHO) || 'null'); if(b && typeof b === 'object') return { n:b.n || {}, t:b.t || {} }; }catch(e){} return { n:{}, t:{} }; }
+  function luu(b){ try{ localStorage.setItem(KHO, JSON.stringify(b)); }catch(e){} }
+  function rong(b){ return !Object.keys(b.n).length && !Object.keys(b.t).length; }
+  function dem(nut){
+    var b = doc_(), d = ngayNay();
+    b.n[d] = (b.n[d] || 0) + 1;
+    if(nut && (b.t[nut] || Object.keys(b.t).length < MAX_NUT)) b.t[nut] = (b.t[nut] || 0) + 1;
+    luu(b);
+  }
+  /* tên nút: phải bắt đầu bằng hình, bỏ chữ số + dấu thừa, tối đa 28 ký tự; hình người (👤…) bỏ qua vì có thể là tên khách */
+  function tenNut(el){
+    var s = String(el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim();
+    if(!s || !RE_HINH.test(s) || RE_NGUOI.test(s)) return '';
+    s = s.replace(/[0-9]+([.,:\/][0-9]+)*/g, ' ').replace(/[đ₫%]+(?=\s|$)/g, ' ').replace(/[()\[\]{}:;,.·•|\/+\-–—]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+    if(s.length > 28) s = s.slice(0, 28).replace(/\s+\S*$/, '').trim();
+    if((s.match(/\p{L}/gu) || []).length < 2) return '';
+    return s.replace(/[.$#\[\]\/`~*]/g, '');
+  }
+  document.addEventListener('click', function(e){
+    try{
+      var el = e.target && e.target.closest && e.target.closest('button, [role="button"], [role="tab"], a, [data-act], [onclick]');
+      if(!el || el.closest('input, textarea, select, [contenteditable="true"]')) return;
+      var t = tenNut(el); if(t) dem(t);
+    }catch(x){}
+  }, true);
+  function nap(){
+    if(S.m) return Promise.resolve(S.m);
+    if(!S.mP) S.mP = Promise.all([import(BASE + 'firebase-app.js'), import(BASE + 'firebase-auth.js'), import(BASE + 'firebase-firestore.js')])
+      .then(function(a){ S.m = { A:a[0], U:a[1], F:a[2] }; return S.m; }, function(e){ S.mP = null; throw e; });
+    return S.mP;
+  }
+  function gui(gap){
+    if(S.dangGui || Date.now() - S.guiLuc < gap) return;
+    var b = doc_(); if(rong(b)) return;
+    S.dangGui = true;
+    nap().then(function(m){
+      var app = m.A.getApp(), u = m.U.getAuth(app).currentUser;
+      if(!u || u.isAnonymous) throw new Error('chua-dang-nhap');
+      var F = m.F, n = {}, t = {};
+      Object.keys(b.n).forEach(function(k){ n[k] = F.increment(b.n[k]); });
+      Object.keys(b.t).forEach(function(k){ t[k] = F.increment(b.t[k]); });
+      luu({ n:{}, t:{} });     /* bấm thêm trong lúc gửi ⇒ vào túi mới */
+      S.guiLuc = Date.now();
+      return F.setDoc(F.doc(F.getFirestore(app), 'su_dung', u.uid + '__' + APP),
+        { uid:u.uid, app:APP, cuoi:F.serverTimestamp(), may: (window.innerWidth || 0) >= 900 && !/Mobi|Android/i.test(navigator.userAgent) ? 'pc' : 'dt', ngay:n, tinh:t },
+        { merge:true }).catch(function(e){
+          var c = doc_(); /* gửi hỏng ⇒ trả số về túi */
+          Object.keys(b.n).forEach(function(k){ c.n[k] = (c.n[k] || 0) + b.n[k]; });
+          Object.keys(b.t).forEach(function(k){ if(c.t[k] || Object.keys(c.t).length < MAX_NUT) c.t[k] = (c.t[k] || 0) + b.t[k]; });
+          luu(c); throw e;
+        });
+    }).catch(function(e){ if(!/chua-dang-nhap/.test(String(e && e.message))) console.warn('[DT1] chưa gửi được:', e && (e.code || e.message)); })
+      .then(function(){ S.dangGui = false; });
+  }
+  dem('');
+  setInterval(function(){ gui(GAP); }, 60e3);
+  setTimeout(function(){ gui(0); }, 20e3);
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'hidden'){ S.anLuc = Date.now(); gui(GAP_AN); }
+    else if(S.anLuc && Date.now() - S.anLuc > 30 * 60e3) dem('');   /* quay lại sau hơn 30 phút = 1 lần mở mới */
+  });
+  window.DT1 = { dem:dem, gui:gui, tenNut:tenNut, _kho:function(){ return doc_(); } };
+})();
+</script>
 </body>
 </html>
