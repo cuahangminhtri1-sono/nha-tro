@@ -7421,28 +7421,38 @@ try{
     return c.F.getDoc(c.F.doc(c.db, 'gt_ban', c.u.uid)).then(function(s){ S.ban = s.exists() ? (s.data() || {}) : null; S.loi = ''; return S.ban; }, function(e){ S.loi = /permission/.test(String(e && e.code)) ? 'Máy chủ chưa mở phần này. Bạn báo chủ phần mềm giúp.' : 'Chưa tải được, thử lại sau.'; return null; });
   }
   function maMoi(){ var k = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = 'GT'; for(var i = 0; i < 6; i++) s += k.charAt(Math.floor(Math.random() * k.length)); return s; }
+  /* [GTK1b] chủ phần mềm 22/12: bắt buộc ghi tài khoản nhận tiền thì mới có link */
+  function coSTK(b){ var k = b && b.stk; return !!(k && k.nh && k.so && k.ten); }
+  function docSTK(){
+    var h = document.getElementById(ID); if(!h) return null;
+    var nh = (h.querySelector('#gtk1-nh') || {}).value || '', so = String((h.querySelector('#gtk1-so') || {}).value || '').replace(/\s+/g, ''), ten = String((h.querySelector('#gtk1-ten') || {}).value || '').trim().toUpperCase();
+    S.nhap = { nh:nh, so:so, ten:ten };
+    if(!nh){ S.loi = 'Chọn ngân hàng nhận hoa hồng.'; return null; }
+    if(!/^[0-9A-Za-z]{4,20}$/.test(so)){ S.loi = 'Số tài khoản chỉ gồm chữ số, 4 đến 20 ký tự.'; return null; }
+    if(ten.length < 2 || ten.length > 60){ S.loi = 'Ghi tên chủ tài khoản (như trên thẻ ngân hàng).'; return null; }
+    return { nh:nh, so:so, ten:ten };
+  }
   function layLink(){
     var c = ctx(); if(!c || S.dang) return;
-    S.dang = true; S.bao = ''; ve();
+    if(S.ban) return luuSTK();
+    var stk = docSTK(); if(!stk) return ve();
+    S.dang = true; S.bao = ''; S.loi = ''; ve();
     var thu = function(lan){
       var ma = maMoi(), b = c.F.writeBatch(c.db);
       b.set(c.F.doc(c.db, 'ma_giam', ma), { kieu:'khong', gt:0, apps:[], bat:true, daDung:0, toiDa:0, moiKhach1:true, thangMin:1, chu:c.u.uid, tao:c.F.serverTimestamp(), boi:{} });
       b.set(c.F.doc(c.db, 'gt_ban', c.u.uid), { uid:c.u.uid, email:String(c.u.email).toLowerCase(), ma:ma, tao:c.F.serverTimestamp() });
       return b.commit().then(function(){ return ma; }, function(e){ if(lan < 2 && /permission|already/.test(String(e && (e.code || e.message)))) return docBan().then(function(x){ return x ? x.ma : thu(lan + 1); }); throw e; });
     };
-    thu(0).then(function(){ return docBan(); }).then(function(){ S.dang = false; S.bao = 'Đã có link của bạn. Bấm Chia sẻ hoặc Chép để gửi bạn bè.'; ve(); },
+    thu(0).then(function(){ return c.F.updateDoc(c.F.doc(c.db, 'gt_ban', c.u.uid), { stk:stk }); }).then(function(){ return docBan(); }).then(function(){ S.dang = false; S.nhap = null; S.bao = coSTK(S.ban) ? 'Đã có link của bạn. Bấm Chia sẻ hoặc Chép để gửi bạn bè.' : ''; if(!coSTK(S.ban)) S.loi = 'Chưa lưu được tài khoản nhận tiền, bấm lại giúp.'; ve(); },
       function(e){ S.dang = false; S.loi = /permission/.test(String(e && e.code)) ? 'Chương trình đang tạm dừng hoặc máy chủ chưa mở. Bạn hỏi chủ phần mềm giúp.' : 'Chưa tạo được link, thử lại sau.'; ve(); });
   }
   function luuSTK(){
     var c = ctx(); if(!c || S.dang) return;
-    var h = document.getElementById(ID); if(!h) return;
-    var nh = (h.querySelector('#gtk1-nh') || {}).value || '', so = String((h.querySelector('#gtk1-so') || {}).value || '').replace(/\s+/g, ''), ten = String((h.querySelector('#gtk1-ten') || {}).value || '').trim().toUpperCase();
-    if(!nh){ S.loi = 'Chọn ngân hàng.'; return ve(); }
-    if(!/^[0-9A-Za-z]{4,20}$/.test(so)){ S.loi = 'Số tài khoản chỉ gồm chữ số, 4 đến 20 ký tự.'; return ve(); }
-    if(ten.length < 2 || ten.length > 60){ S.loi = 'Ghi tên chủ tài khoản (như trên thẻ ngân hàng).'; return ve(); }
+    var stk = docSTK(); if(!stk) return ve();
+    var dau = !coSTK(S.ban);
     S.dang = true; S.loi = ''; ve();
-    c.F.updateDoc(c.F.doc(c.db, 'gt_ban', c.u.uid), { stk:{ nh:nh, so:so, ten:ten } }).then(function(){ return docBan(); })
-      .then(function(){ S.dang = false; S.bao = 'Đã lưu tài khoản nhận tiền.'; ve(); }, function(){ S.dang = false; S.loi = 'Chưa lưu được, thử lại sau.'; ve(); });
+    c.F.updateDoc(c.F.doc(c.db, 'gt_ban', c.u.uid), { stk:stk }).then(function(){ return docBan(); })
+      .then(function(){ S.dang = false; S.nhap = null; S.bao = dau ? 'Đã lưu tài khoản. Đây là link của bạn, bấm Chia sẻ hoặc Chép để gửi bạn bè.' : 'Đã lưu tài khoản nhận tiền.'; ve(); }, function(){ S.dang = false; S.loi = 'Chưa lưu được, thử lại sau.'; ve(); });
   }
   function chep(s){
     try{ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(s).then(function(){ S.bao = 'Đã chép link.'; ve(); }, function(){ prompt('Chép link này:', s); }); return; } }catch(e){}
@@ -7453,15 +7463,24 @@ try{
     try{ if(navigator.share){ navigator.share({ title: ten, text: 'Mình đang dùng ' + ten + ', thấy tiện lắm. Bạn thử nhé:', url: s }).catch(function(){}); return; } }catch(e){}
     chep(s);
   }
+  function oSTK(v){
+    v = v || {};
+    return '<select id="gtk1-nh"><option value="">— Chọn ngân hàng —</option>' + NH.map(function(n){ return '<option value="' + n[0] + '"' + (v.nh === n[0] ? ' selected' : '') + '>' + esc(n[1]) + '</option>'; }).join('') + '</select>'
+      + '<input id="gtk1-so" inputmode="numeric" maxlength="20" placeholder="Số tài khoản" value="' + esc(v.so || '') + '">'
+      + '<input id="gtk1-ten" maxlength="60" placeholder="Tên chủ tài khoản (như trên thẻ)" value="' + esc(v.ten || '') + '" style="text-transform:uppercase">';
+  }
   function ve(){
     var h = document.getElementById(ID); if(!h) return;
     var cau = S.cau || {}, b = S.ban, tk = (b && b.tk) || {}, stk = (b && b.stk) || {};
     var x = '<div class="gtk1-t">💰 Giới thiệu kiếm tiền</div>';
     if(cau.bat !== true) x += '<p>Chương trình giới thiệu đang tạm dừng. Bạn hỏi chủ phần mềm qua số ' + esc(HOT) + '.</p>';
-    else if(!b){
-      x += '<p>Gửi link của bạn cho bạn bè, chủ cửa hàng quen. Người đó <b>dùng app lần đầu và trả tiền</b> thì bạn được <b>' + esc(chuHH(cau)) + '</b> (chỉ tính lần trả đầu tiên của mỗi người).</p>'
+    else if(!coSTK(b)){
+      var v = S.nhap || stk;
+      x += '<p>Gửi link của bạn cho bạn bè, chủ cửa hàng quen. Người đó <b>dùng app lần đầu và trả tiền</b> thì bạn được <b>' + esc(chuHH(b && b.hhRieng && Number(b.hhRieng.gt) > 0 ? b.hhRieng : cau)) + '</b> (chỉ tính lần trả đầu tiên của mỗi người).</p>'
         + '<p class="gtk1-nho">Người được giới thiệu vẫn trả đúng giá. Chủ phần mềm chuyển khoản hoa hồng cho bạn hằng tháng.</p>'
-        + '<button type="button" class="gtk1-nut gtk1-chinh" data-gtk1="lay"' + (S.dang ? ' disabled' : '') + '>' + (S.dang ? 'Đang tạo…' : 'Lấy link giới thiệu của tôi') + '</button>';
+        + '<div class="gtk1-t2">Bước 1: Ghi tài khoản nhận hoa hồng (bắt buộc)</div>'
+        + oSTK(v)
+        + '<button type="button" class="gtk1-nut gtk1-chinh" data-gtk1="lay"' + (S.dang ? ' disabled' : '') + '>' + (S.dang ? 'Đang lưu…' : 'Lưu tài khoản và lấy link') + '</button>';
     } else {
       var l = link(b.ma);
       x += '<p>Bạn được <b>' + esc(chuHH(b.hhRieng && Number(b.hhRieng.gt) > 0 ? b.hhRieng : cau)) + '</b> khi người bạn giới thiệu trả tiền lần đầu.</p>'
@@ -7470,9 +7489,7 @@ try{
         + '<div class="gtk1-so"><div><b>' + (Number(tk.khach) || 0) + '</b><span>người đã trả tiền</span></div><div><b>' + esc(tienVN(tk.hh)) + '</b><span>hoa hồng</span></div><div><b>' + esc(tienVN(tk.daTra)) + '</b><span>đã nhận</span></div></div>'
         + (tk.capNhat ? '' : '<p class="gtk1-nho">Số liệu cập nhật khi chủ phần mềm duyệt đơn của người bạn giới thiệu.</p>')
         + '<div class="gtk1-t2">Tài khoản nhận hoa hồng</div>'
-        + '<select id="gtk1-nh"><option value="">— Chọn ngân hàng —</option>' + NH.map(function(n){ return '<option value="' + n[0] + '"' + (stk.nh === n[0] ? ' selected' : '') + '>' + esc(n[1]) + '</option>'; }).join('') + '</select>'
-        + '<input id="gtk1-so" inputmode="numeric" maxlength="20" placeholder="Số tài khoản" value="' + esc(stk.so || '') + '">'
-        + '<input id="gtk1-ten" maxlength="60" placeholder="Tên chủ tài khoản (như trên thẻ)" value="' + esc(stk.ten || '') + '" style="text-transform:uppercase">'
+        + oSTK(S.nhap || stk)
         + '<button type="button" class="gtk1-nut" data-gtk1="stk"' + (S.dang ? ' disabled' : '') + '>Lưu tài khoản nhận tiền</button>';
     }
     if(S.loi) x += '<p class="gtk1-loi">' + esc(S.loi) + '</p>';
@@ -7503,8 +7520,8 @@ try{
         if(k === 'dong') return dong();
         if(k === 'lay') return layLink();
         if(k === 'stk') return luuSTK();
-        if(k === 'chep' && S.ban) return chep(link(S.ban.ma));
-        if(k === 'chiase' && S.ban) return chiaSe(link(S.ban.ma));
+        if(k === 'chep' && coSTK(S.ban)) return chep(link(S.ban.ma));
+        if(k === 'chiase' && coSTK(S.ban)) return chiaSe(link(S.ban.ma));
       }); }
     S.bao = ''; S.loi = ''; ve();
     Promise.all([docCau(), docBan()]).then(ve, ve);
@@ -7539,6 +7556,30 @@ try{
 })();
 </script>
 <!-- ═══ HẾT [GTK1] ═══ -->
+<!-- ═══ [GTK2] 💰 BỎ BẢNG 🎁 GIỚI THIỆU TẶNG THÁNG — mọi chỗ "Giới thiệu" đều mở bảng 💰 Giới thiệu kiếm tiền ═══ -->
+<style id="gtk2-css">[data-gt="1"]{display:none!important}#gt-mask{display:none!important}body.gtk2-tat [data-snbh="invite"]{display:none!important}</style>
+<script>
+/* Chủ phần mềm 22/12/2026: không khuyến mãi bằng tháng nữa, chỉ trả hoa hồng bằng tiền.
+   • Nút 🎁 Giới thiệu cũ (cạnh Đăng xuất) và bảng tặng tháng: ẩn hẳn.
+   • Ai gọi moGioiThieu (menu, trợ lý, Chỉ tận tay) ⇒ mở bảng 💰 Giới thiệu kiếm tiền (khối GTK1).
+   • Chương trình đang tắt ⇒ ẩn mục "Giới thiệu" trong menu. Lỗi gì ⇒ app chạy bình thường. */
+(function(){
+  if(window.GTK2) return;
+  function mo(){ try{ if(window.GTK1 && window.GTK1.mo) window.GTK1.mo(); }catch(e){} }
+  /* bảng cũ gán lại moGioiThieu sau (script module chạy sau) ⇒ bỏ qua; chỉ nhận bản bọc của khoá tính năng (Quản Trị tắt "Giới thiệu") */
+  var dang = mo;
+  try{ Object.defineProperty(window, 'moGioiThieu', { configurable:true, get:function(){ return dang; }, set:function(v){ if(typeof v === 'function' && v.__qtx) dang = v; } }); }catch(e){ window.moGioiThieu = mo; }
+  function xet(){
+    try{
+      var S = window.GTK1 && window.GTK1._S, bat = !!(S && S.cau && S.cau.bat === true);
+      if(document.body) document.body.classList.toggle('gtk2-tat', !bat);
+    }catch(e){}
+  }
+  setInterval(xet, 2000); setTimeout(xet, 300);
+  window.GTK2 = { mo:mo, xet:xet };
+})();
+</script>
+<!-- ═══ HẾT [GTK2] ═══ -->
 <script>window.XTK_CAI={app:'tro',ten:'TrọSafe'};</script>
 <!-- ═══ [XTK2] 🗑️ KHÁCH TỰ XOÁ TÀI KHOẢN — khối dùng chung (app ngoài Sổ Nợ · Quản Trị xoá dữ liệu sau) ═══ -->
 <script>
